@@ -6,7 +6,10 @@ window.COURSE = {
   config: {
     lineUrl: 'https://line.me/R/ti/g/mg7HH9a37s',
     // PhrozenOrca 安裝檔的下載連結（GitHub Release 或 Google Drive 分享連結）。留空的版本，通過頁會請同學向器材長索取。
-    software: { win: '', mac: '' },
+    software: {
+      win: 'https://github.com/ianyliao-svg/print-license.gg/releases/download/phrozenorca-1.0.2/PhrozenOrca_Windows_Installer_V1.0.2.exe',
+      mac: ''
+    },
     softwareName: 'PhrozenOrca 切片軟體',
     passScore: 80,
     examPerPart: 15,

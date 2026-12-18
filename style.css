@@ -234,6 +234,7 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
 .qr{width:180px;height:180px;background:#fff;padding:8px;border-radius:10px;margin:12px 0}
 .qr svg{width:100%;height:100%}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.next .row+p{margin-top:12px}
 .small{font-size:14px;color:var(--muted)}
 
 /* footer, dialog */
