@@ -1,0 +1,4 @@
+// vendor/three.lab.js 的打包入口（網站不會載入這個檔案）。lab3d.js 用到新的 THREE.xxx 時加在這裡，再照 README 重新打包。
+export { ACESFilmicToneMapping, BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, ExtrudeGeometry, FrontSide, Group, HemisphereLight, InstancedMesh, LatheGeometry, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, PCFShadowMap, PMREMGenerator, PerspectiveCamera, Plane, PlaneGeometry, PointLight, Quaternion, Raycaster, RepeatWrapping, RingGeometry, SRGBColorSpace, Scene, ShadowMaterial, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
+export { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+export { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';

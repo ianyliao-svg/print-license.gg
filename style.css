@@ -405,7 +405,7 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
   .top .brand{flex:none;white-space:nowrap;font-size:18px;gap:8px}
   .top nav{flex-wrap:nowrap;gap:0}
   .top nav a{padding:10px 8px;white-space:nowrap}
-  .top .pill{font-size:13px;padding:3px 8px;margin-left:4px}
+  .top .pill{display:none}
   .vForm{grid-template-columns:minmax(0,1fr)}
   .idTop small span{display:none}
   .idTop>span{font-size:12px}

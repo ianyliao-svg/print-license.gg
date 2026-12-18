@@ -4,10 +4,11 @@
 (function () {
   'use strict';
   const KEY = 'printFx.v1';
-  const DEF = { motion: true, tilt: true, confetti: true, combo: true, toast: true, sound: false };
+  const DEF = { motion: true, tilt: true, three: true, confetti: true, combo: true, toast: true, sound: false };
   const OPTS = [
     ['motion', '動畫效果', '換頁淡入、捲動時淡入、彩虹流動、插畫裡的機台動作'],
     ['tilt', '卡片 3D 傾斜', '滑鼠移到卡片上，卡片會跟著傾斜（只有電腦）'],
+    ['three', '3D 立體場景', '實驗室的小遊戲用可以轉動的 3D 模型。手機或電腦跑不順，可以關掉改回平面圖'],
     ['confetti', '慶祝彩帶', '過關、考到駕照、預約成功時噴彩帶'],
     ['combo', '測驗逐題揭曉', '交卷後一題一題翻開答案，連續答對會累積連擊'],
     ['toast', '徽章通知', '拿到新徽章或升級時，在畫面角落跳出通知'],

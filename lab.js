@@ -121,6 +121,35 @@
   let stops = [];
   const onLeave = f => stops.push(f);
   function leave() { stops.forEach(f => { try { f(); } catch (e) { } }); stops = []; }
+
+  // 3D 場景（lab3d.js + vendor/three.lab.js）：瀏覽器支援 WebGL2、介面設定沒關掉才用；
+  // 載入失敗或太久，就留在原本的平面圖。
+  let gl2 = null;
+  const canGL = () => {
+    if (gl2 === null) { try { const c = document.createElement('canvas'); gl2 = !!(window.WebGL2RenderingContext && c.getContext('webgl2')); } catch (e) { gl2 = false; } }
+    return gl2;
+  };
+  const want3d = () => (window.FX ? FX.on('three') : true) && canGL();
+  let mod3d = null;
+  const load3d = () => mod3d || (mod3d = import('./lab3d.js').catch(e => { mod3d = null; throw e; }));
+  function mount3d(host, make, ready) {
+    if (!want3d()) return;
+    let gone = false;
+    host.classList.add('v3wait');
+    const timer = setTimeout(() => { gone = true; host.classList.remove('v3wait'); }, 9000);
+    onLeave(() => { gone = true; clearTimeout(timer); });
+    load3d().then(m => {
+      if (gone) return;
+      clearTimeout(timer);
+      const v = make(m);
+      onLeave(() => v.dispose());
+      host.classList.remove('v3wait'); host.classList.add('is3d');
+      ready(v);
+    }).catch(e => {
+      clearTimeout(timer); host.classList.remove('v3wait');
+      if (window.console) console.warn('3D 場景載入失敗，改用平面圖', e);
+    });
+  }
   const PAGES = {};
 
   // 實驗室首頁
@@ -142,7 +171,7 @@
       + `<div class="labWrap">${lvlStrip()}
       <ul class="labGrid">${cards.map(([id, t, d, m]) => `<li><a class="labCard" href="#lab-${id}"><span class="labPic">${ICON[id]}</span>
         <span class="labTxt"><h2>${t}</h2><p>${d}</p><span class="labMeta">${m}</span></span></a></li>`).join('')}</ul>
-      <p class="labNote">實驗室的小遊戲不算成績，也不影響結業考。徽章和進度只存在這台裝置。覺得特效太多，可以按右上角的 <b>介面設定</b> 關掉。</p></div>`;
+      <p class="labNote">實驗室的小遊戲不算成績，也不影響結業考。徽章和進度只存在這台裝置。小遊戲是可以拖曳轉動的 3D 模型；覺得特效太多或手機跑不順，可以按右上角的 <b>介面設定</b> 關掉。</p></div>`;
     return '互動實驗室';
   };
 
@@ -213,7 +242,7 @@
     <rect x="270" y="340" width="110" height="120" fill="url(#lpShade)"/></g></svg>`;
 
   PAGES.printer = el => {
-    el.innerHTML = head('可以玩的印表機', '這台是照系上 Arco 畫的示意圖。先認識零件，再挑戰找零件，最後按下列印。')
+    el.innerHTML = head('可以玩的印表機', '這台是照系上 Arco 做的示意模型。先認識零件，再挑戰找零件，最後按下列印。')
       + `<div class="labWrap lpWrap"><div class="lpStage" id="lpStage">${printerSVG()}</div>
       <div class="lpPanel">
         <div class="seg" role="group" aria-label="模式"><button type="button" data-m="explore" aria-pressed="true">認識零件</button><button type="button" data-m="hunt" aria-pressed="false">找零件挑戰</button><button type="button" data-m="print" aria-pressed="false">試印一個</button></div>
@@ -237,7 +266,8 @@
           <div class="shelf" id="lpShelf"></div>
         </section>
       </div></div>`;
-    const svg = $('.lpSvg', el), Z = $('#lpZ', svg), H = $('#lpHead', svg);
+    const svg = $('.lpSvg', el), Z = $('#lpZ', svg), H = $('#lpHead', svg), stage = $('#lpStage', el);
+    let v3 = null;   // 3D 印表機（載入好之前、或用平面圖時是 null）
     const S = { mode: 'explore', phase: 'idle', dx: 0, dy: 0, tdx: 0, tdy: 0, layer: 0, lt: 0, t: 0, temp: 25, bed: 25, color: '#4f74ff', bands: [], spool: 0, fan: 0, swapT: 0, next: null, stopT: 0 };
     const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
     // 模式切換
@@ -247,10 +277,11 @@
       $$('.seg button', el).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
       $$('.lpPane', el).forEach(p => { p.hidden = p.dataset.pane !== m; });
       $('#lpHots', svg).style.display = m === 'print' ? 'none' : '';
-      svg.classList.toggle('hunting', m === 'hunt');
+      stage.classList.toggle('hunting', m === 'hunt');
       if (m !== 'print') { S.tdx = 0; S.tdy = 0; if (S.phase === 'done') clearPrint(); }
       if (m !== 'hunt') endHunt(false);
-      tip(null); $$('.lpHot', svg).forEach(h => h.classList.remove('on'));
+      tip(null); $$('.lpHot', stage).forEach(h => h.classList.remove('on'));
+      if (v3) v3.setMode(m);
       fx('play', 'tap');
     };
     $('.seg', el).onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
@@ -265,17 +296,17 @@
     };
     const foundTxt = () => { $('#lpFound', el).textContent = `已經認識 ${G.seen.length} / ${PARTS.length} 個零件`; };
     const select = i => {
-      $$('.lpHot', svg).forEach(h => h.classList.toggle('on', +h.dataset.i === i));
+      $$('.lpHot', stage).forEach(h => h.classList.toggle('on', +h.dataset.i === i));
       $$('#lpChips .chip', el).forEach(b => b.classList.toggle('on', +b.dataset.i === i));
       $('#lpInfo', el).innerHTML = `<b>${esc(PARTS[i].n)}</b><p>${esc(PARTS[i].d)}</p>`;
-      tip(i);
+      tip(i); if (v3) v3.select(i);
       if (!G.seen.includes(i)) { G.seen.push(i); save(); }
-      $$('.lpHot', svg).forEach(h => h.classList.toggle('seen', G.seen.includes(+h.dataset.i)));
+      $$('.lpHot', stage).forEach(h => h.classList.toggle('seen', G.seen.includes(+h.dataset.i)));
       foundTxt();
       fx('play', 'tap');
     };
     foundTxt();
-    $$('.lpHot', svg).forEach(h => h.classList.toggle('seen', G.seen.includes(+h.dataset.i)));
+    $$('.lpHot', stage).forEach(h => h.classList.toggle('seen', G.seen.includes(+h.dataset.i)));
     $('#lpChips', el).onclick = e => { const b = e.target.closest('[data-i]'); if (b) select(+b.dataset.i); };
     // 找零件挑戰
     let hunt = null;
@@ -289,7 +320,7 @@
       if (!hunt) return;
       const sec = (performance.now() - hunt.t0) / 1000 + hunt.miss * 2, miss = hunt.miss;
       hunt = null;
-      $$('.lpHot', svg).forEach(h => h.classList.remove('got', 'bad'));
+      $$('.lpHot', stage).forEach(h => h.classList.remove('got', 'bad'));
       $('#huntGo', el).textContent = '再挑戰一次';
       if (!won) { huntShow(); return; }
       const best = !G.hunt || sec < G.hunt;
@@ -301,7 +332,7 @@
     }
     $('#huntGo', el).onclick = () => {
       hunt = { order: shuffle(PARTS.map((_, i) => i)), k: 0, miss: 0, t0: performance.now() };
-      $$('.lpHot', svg).forEach(h => h.classList.remove('got', 'bad', 'on'));
+      $$('.lpHot', stage).forEach(h => h.classList.remove('got', 'bad', 'on'));
       $('#huntGo', el).textContent = '重新開始';
       huntShow(); fx('play', 'tap');
     };
@@ -309,19 +340,20 @@
     const huntPick = (i, h) => {
       if (!hunt) return;
       if (i === hunt.order[hunt.k]) {
-        h.classList.add('got'); fx('play', 'right');
+        h.classList.add('got'); fx('play', 'right'); if (v3) v3.flash(i, true);
         if (++hunt.k >= PARTS.length) return endHunt(true);
         huntShow();
       } else if (!h.classList.contains('got')) {
-        hunt.miss++; fx('play', 'wrong');
-        h.classList.remove('bad'); void h.getBBox(); h.classList.add('bad');
+        hunt.miss++; fx('play', 'wrong'); if (v3) v3.flash(i, false);
+        h.classList.remove('bad'); void (h.getBBox ? h.getBBox() : h.offsetWidth); h.classList.add('bad');
         setTimeout(() => h.classList.remove('bad'), 600);
         huntShow();
       }
     };
     const hotClick = h => { const i = +h.dataset.i; if (S.mode === 'hunt') huntPick(i, h); else if (S.mode === 'explore') select(i); };
-    $('#lpHots', svg).addEventListener('click', e => { const h = e.target.closest('.lpHot'); if (h) hotClick(h); });
-    $('#lpHots', svg).addEventListener('keydown', e => { const h = e.target.closest('.lpHot'); if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hotClick(h); } });
+    // 平面圖的熱點和 3D 的零件圓點都在 #lpStage 裡
+    stage.addEventListener('click', e => { const h = e.target.closest('.lpHot'); if (h) hotClick(h); });
+    stage.addEventListener('keydown', e => { const h = e.target.closest('.lpHot'); if (h && h.tagName !== 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); hotClick(h); } });
     // 試印
     svg.addEventListener('pointermove', e => {
       if (S.mode !== 'print' || (S.phase !== 'idle' && S.phase !== 'done')) return;
@@ -343,7 +375,7 @@
     };
     shelf();
     function clearPrint() {
-      S.bands = []; S.layer = 0; drawBands(); $('#lpPurge', svg).innerHTML = '';
+      S.bands = []; S.layer = 0; drawBands(); $('#lpPurge', svg).innerHTML = ''; if (v3) v3.clear();
       $('#lpRim', svg).setAttribute('opacity', '0'); S.phase = 'idle'; steps('');
     }
     $$('input[name=lpCol]', el).forEach(r => r.addEventListener('change', () => {
@@ -416,6 +448,7 @@
     function purge() {
       const old = S.bands[S.bands.length - 1][1], nu = S.next || S.color;
       $('#lpPurge', svg).innerHTML = `<g stroke-linecap="round" fill="none" stroke-width="6"><path d="M214 438c5-8 12 3 17-4s10 5 15-2" stroke="${old}"/><path d="M220 446c5-7 11 3 16-3s9 4 13-2" stroke="${nu}"/></g>`;
+      if (v3) v3.purge(old, nu);
     }
     function draw() {
       const dx = S.dx, dy = S.dy;
@@ -431,12 +464,22 @@
       $('#lpFan', svg).setAttribute('transform', `rotate(${(S.fan % 360).toFixed(1)} 326 276)`);
       $('#lpGlow', svg).setAttribute('opacity', S.phase === 'print' ? '1' : S.phase === 'heat' ? (S.temp / 220 * .8).toFixed(2) : '0');
       const s1 = { idle: '就緒', home: '歸位中', heat: '加熱中', print: `列印中 ${Math.round(S.layer / L * 100)}%`, swap: '換色中', done: '列印完成' }[S.phase];
-      $('#lpScr1', svg).textContent = s1;
-      $('#lpScr2', svg).textContent = S.phase === 'print' ? `第 ${Math.min(L, S.layer + 1)} / ${L} 層` : `噴頭 ${Math.round(S.temp)}° 熱床 ${Math.round(S.bed)}°`;
-      $('#lpBar', svg).setAttribute('width', (S.phase === 'done' ? 86 : S.phase === 'print' || S.phase === 'swap' ? S.layer / L * 86 : 0).toFixed(1));
+      const s2 = S.phase === 'print' ? `第 ${Math.min(L, S.layer + 1)} / ${L} 層` : `噴頭 ${Math.round(S.temp)}° 熱床 ${Math.round(S.bed)}°`;
+      const bar = S.phase === 'done' ? 1 : S.phase === 'print' || S.phase === 'swap' ? S.layer / L : 0;
+      $('#lpScr1', svg).textContent = s1; $('#lpScr2', svg).textContent = s2;
+      $('#lpBar', svg).setAttribute('width', (bar * 86).toFixed(1));
+      if (v3) v3.update(S, s1, s2, bar);
     }
     draw();
     raf = requestAnimationFrame(frame);
+    mount3d(stage, m => m.printer(stage, {
+      names: PARTS.map(p => p.n), layers: L, color: S.color, still,
+      onPick: i => { const d = v3 && v3.dot(i); if (d) hotClick(d); }
+    }), v => {
+      v3 = v; v.setMode(S.mode);
+      $$('.lpHot', stage).forEach(h => h.classList.toggle('seen', G.seen.includes(+h.dataset.i)));
+      draw();
+    });
     onLeave(() => cancelAnimationFrame(raf));
     return '可以玩的印表機';
   };
@@ -523,7 +566,7 @@
   PAGES.params = el => {
     el.innerHTML = head('參數實驗室', '拉動右邊的參數，左邊的測試模型會馬上變。數字是簡化過的示意，用來看出趨勢；真的列印還是以切片軟體的預覽為準。')
       + `<div class="labWrap"><div class="pmGrid">
-        <div class="pmView card2"><div class="pmPics"><div id="pmSide"></div><figure class="pmCutBox"><div id="pmCut"></div><figcaption>橫切面<br>牆和填充</figcaption></figure></div>
+        <div class="pmView card2"><div class="pmPics"><div id="pmSide"><div class="pm2d"></div></div><figure class="pmCutBox"><div id="pmCut"></div><figcaption>橫切面<br>牆和填充</figcaption></figure></div>
           <div class="pmMeters" id="pmMeters"></div><ul class="pmIssues" id="pmIssues"></ul></div>
         <form class="pmCtrl card2" id="pmForm" onsubmit="return false">
           <label class="rng"><span>層高 <output id="o-lh"></output></span><input type="range" id="lh" min="0.08" max="0.32" step="0.04"><small>0.2 mm 是標準。越小越細緻但越久。</small></label>
@@ -543,11 +586,13 @@
       ['lh', 'walls', 'infill', 'temp', 'speed'].forEach(k => { $('#' + k, f).value = P[k]; });
       $('#support', f).checked = P.support; $('#wet', f).checked = P.wet;
     };
+    let v3 = null;   // 3D 測試模型
     const update = () => {
       const r = sim(P);
       $('#o-lh', f).textContent = P.lh.toFixed(2) + ' mm'; $('#o-walls', f).textContent = P.walls + ' 圈';
       $('#o-infill', f).textContent = P.infill + '%'; $('#o-temp', f).textContent = P.temp + '°C'; $('#o-speed', f).textContent = SPEEDS[P.speed - 1][0];
-      $('#pmSide', el).innerHTML = paramsSVG(P, r); $('#pmCut', el).innerHTML = cutSVG(P);
+      $('#pmSide .pm2d', el).innerHTML = paramsSVG(P, r); $('#pmCut', el).innerHTML = cutSVG(P);
+      if (v3) v3.update(P, r);
       const bar = (v, good) => `<span class="mBar"><i style="width:${v}%"></i></span>`;
       $('#pmMeters', el).innerHTML = [
         ['列印時間', Math.round(r.time) + ' 分鐘', ''], ['用料', r.grams.toFixed(1) + ' g', ''],
@@ -573,6 +618,7 @@
     });
     $('#pmReset', el).onclick = () => { P = Object.assign({}, DEF_P); fill(); update(); fx('play', 'tap'); };
     fill(); update();
+    mount3d($('#pmSide', el), m => m.params($('#pmSide', el), { still }), v => { v3 = v; v.update(P, sim(P)); });
     // 大預覽還在畫面上時，不用顯示下方的小預覽
     if ('IntersectionObserver' in window) {
       const io = new IntersectionObserver(es => es.forEach(e => $('#pmDock', el).classList.toggle('away', e.isIntersecting)), { threshold: .6 });
@@ -620,9 +666,9 @@
   const inHot = (h, x, y) => h.some(s => s.c ? Math.hypot(x - s.c[0], y - s.c[1]) <= s.c[2] : x >= s.r[0] && x <= s.r[0] + s.r[2] && y >= s.r[1] && y <= s.r[1] + s.r[3]);
   const hotOutline = h => h.map(s => s.c ? `<circle cx="${s.c[0]}" cy="${s.c[1]}" r="${s.c[2]}"/>` : `<rect x="${s.r[0]}" y="${s.r[1]}" width="${s.r[2]}" height="${s.r[3]}" rx="12"/>`).join('');
   PAGES.doctor = el => {
-    let order = shuffle(CASES), k = 0, pts = [], step, tries;
+    let order = shuffle(CASES), k = 0, pts = [], step, tries, miss = 0, v3 = null;
     el.innerHTML = head('列印醫生', '每位「病人」都是一個印壞的作品。先點出哪裡出問題，再說出它叫什麼、該怎麼處理。每一步第一次就答對得 1 分，滿分 18 分。')
-      + `<div class="labWrap"><div class="dcGrid"><div class="dcPic card2"><div id="dcSvg"></div><p class="dcStory" id="dcStory"></p></div>
+      + `<div class="labWrap"><div class="dcGrid"><div class="dcPic card2"><div id="dcSvg"><div class="dc2d"></div><div class="dcEndBox" hidden></div></div><p class="dcStory" id="dcStory"></p></div>
         <div class="dcSide card2" id="dcSide" aria-live="polite"></div></div>
         <p class="labNote">對應課程：<a href="#c-b6">第一層與平台附著</a>、<a href="#c-b7">為列印而設計</a>、<a href="#c-b8">常見失敗與排除</a>。</p></div>`;
     const side = $('#dcSide', el);
@@ -630,7 +676,7 @@
     const bar = () => `<p class="dcBar"><span>第 ${Math.min(k + 1, order.length)} / ${order.length} 位病人</span><span>得分 <b>${score()}</b></span></p>`;
     function drawCase(extra = '') {
       const c = order[k];
-      $('#dcSvg', el).innerHTML = `<svg viewBox="0 0 360 240" class="dcSvg${step === 0 ? ' aim' : ''}" role="img" aria-label="印壞的作品">
+      $('#dcSvg .dc2d', el).innerHTML = `<svg viewBox="0 0 360 240" class="dcSvg${step === 0 ? ' aim' : ''}" role="img" aria-label="印壞的作品">
         <rect width="360" height="240" rx="18" fill="#eef3fa"/><rect width="360" height="240" rx="18" fill="url(#dcGrid)" opacity=".6"/>${PLATE}${c.svg()}${extra}</svg>`;
       $('#dcStory', el).textContent = c.story;
       const svg = $('.dcSvg', el);
@@ -641,27 +687,33 @@
         hit(q.x, q.y);
       };
     }
-    function hit(x, y) {
-      const c = order[k], ok = inHot(c.hot, x, y);
+    function hit(x, y) { judge(inHot(order[k].hot, x, y), x, y, null); }
+    // 平面圖給 x、y；3D 給點到的位置 p
+    function judge(ok, x, y, p) {
+      if (step !== 0) return;
+      const c = order[k];
       tries++;
       if (ok) {
         pts[k][0] = tries === 1 ? 1 : 0; fx('play', 'right');
         step = 1; tries = 0;
-        drawCase(`<g class="dcRing">${hotOutline(c.hot)}</g><circle class="dcMark ok" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/>`);
+        drawCase(`<g class="dcRing">${hotOutline(c.hot)}</g>` + (p ? '' : `<circle class="dcMark ok" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/>`));
+        if (v3) { v3.reveal(); v3.aim(false); if (p) v3.mark(p, true); }
         ask();
       } else {
         fx('play', 'wrong');
-        const marks = $$('.dcMark.no', el).length;
-        $('.dcSvg', el).insertAdjacentHTML('beforeend', `<g class="dcMark no"><path d="M${x - 7} ${y - 7}l14 14M${x + 7} ${y - 7}l-14 14"/></g>`);
-        $('#dcHint', el).textContent = marks >= 1 ? '再仔細看看，問題在比較明顯的地方。' : '不是這裡，再找找看。';
+        if (p) v3.mark(p, false);
+        else $('.dcSvg', el).insertAdjacentHTML('beforeend', `<g class="dcMark no"><path d="M${x - 7} ${y - 7}l14 14M${x + 7} ${y - 7}l-14 14"/></g>`);
+        $('#dcHint', el).textContent = miss++ >= 1 ? '再仔細看看，問題在比較明顯的地方。' : '不是這裡，再找找看。';
       }
     }
     function start() {
-      step = 0; tries = 0; pts[k] = [0, 0, 0];
+      step = 0; tries = 0; miss = 0; pts[k] = [0, 0, 0];
+      $('#dcSvg', el).classList.remove('over'); $('.dcEndBox', el).hidden = true;
       drawCase();
-      side.innerHTML = bar() + `<h2>哪裡出問題？</h2><p>在圖上點一下有問題的地方。</p><p class="dcHint" id="dcHint"></p>
+      if (v3) { v3.show(order[k].name); v3.aim(true); }
+      side.innerHTML = bar() + `<h2>哪裡出問題？</h2><p>${v3 ? '轉一轉模型，在有問題的地方點一下。' : '在圖上點一下有問題的地方。'}</p><p class="dcHint" id="dcHint"></p>
         <button class="btn ghost" type="button" id="dcGive">我找不到，告訴我</button>`;
-      $('#dcGive', el).onclick = () => { step = 1; tries = 0; drawCase(`<g class="dcRing">${hotOutline(order[k].hot)}</g>`); ask(); };
+      $('#dcGive', el).onclick = () => { step = 1; tries = 0; drawCase(`<g class="dcRing">${hotOutline(order[k].hot)}</g>`); if (v3) { v3.reveal(); v3.aim(false); } ask(); };
     }
     function ask() {
       const c = order[k];
@@ -690,7 +742,8 @@
     function end() {
       const s = score(), best = s > G.doctor;
       if (best) { G.doctor = s; save(); }
-      $('#dcSvg', el).innerHTML = `<div class="dcEnd"><b>${s}</b><span>/ 18 分</span></div>`;
+      $('#dcSvg', el).classList.add('over');
+      const eb = $('.dcEndBox', el); eb.hidden = false; eb.innerHTML = `<div class="dcEnd"><b>${s}</b><span>/ 18 分</span></div>`;
       $('#dcStory', el).textContent = '';
       side.innerHTML = `<h2>${s >= 15 ? '你是合格的列印醫生！' : s >= 10 ? '很不錯，再多看幾次就會了' : '再練習一下'}</h2>
         <p>${best ? '這是你的新紀錄。' : `你的最佳紀錄是 ${G.doctor} 分。`}${s >= 15 ? '' : '拿到 15 分以上可以得到「列印醫生」徽章。'}</p>
@@ -700,6 +753,15 @@
       sync();
     }
     start();
+    mount3d($('#dcSvg', el), m => m.doctor($('#dcSvg', el), { still, onPick: (ok, p) => judge(ok, 0, 0, p) }), v => {
+      v3 = v;
+      if (k >= order.length) return;
+      v.show(order[k].name);
+      if (step === 0) {
+        v.aim(true);
+        const t = side.querySelector('h2 + p'); if (t) t.textContent = '轉一轉模型，在有問題的地方點一下。';
+      } else v.reveal();
+    });
     return '列印醫生';
   };
 
@@ -738,11 +800,19 @@
   };
 
   /* ---------- 對外 ---------- */
+  let cur = null, was3d = null;
   function render(h, el) {
     leave(); defs();
     const page = h.replace(/^lab-?/, '') || 'hub';
+    cur = { h, el, page }; was3d = want3d();
     return (PAGES[page] || PAGES.hub)(el);
   }
+  // 在介面設定開關「3D 立體場景」時，馬上換成 3D 或平面圖
+  if (window.FX) FX.onChange(() => {
+    const now = want3d();
+    if (cur && was3d !== null && now !== was3d && /^(printer|params|doctor)$/.test(cur.page) && !cur.el.hidden) render(cur.h, cur.el);
+    was3d = now;
+  });
   function event(type, d = {}) {
     if (type === 'quiz') {
       if (d.combo > (G.combo || 0)) G.combo = d.combo;
@@ -752,7 +822,7 @@
     sync();
   }
   function reset() { G = blank(); P = Object.assign({}, DEF_P); save(); }
-  window.LAB = { render, leave, event, reset };
+  window.LAB = { render, leave: () => { cur = null; leave(); }, event, reset };
   const boot = () => { defs(); sync(firstRun); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

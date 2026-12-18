@@ -243,3 +243,61 @@
   .badges{grid-template-columns:repeat(2,minmax(0,1fr))}
   .badges li{padding:12px 8px}
 }
+
+/* ---------- 3D 場景（lab3d.js） ---------- */
+.v3{position:relative;width:100%;border-radius:18px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(circle at 80% 16%,#dcc6ff80,#0000 55%),radial-gradient(circle at 16% 90%,#a6ecff80,#0000 58%),linear-gradient(180deg,#f5f8fd,#e5ecf6)}
+.v3c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;outline:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+.v3.dragging .v3c{cursor:grabbing}
+.v3c:focus-visible{box-shadow:inset 0 0 0 3px #4f74ff}
+.v3over{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.v3over>*{position:absolute;left:0;top:0;pointer-events:auto}
+.v3bar{position:absolute;right:10px;top:10px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:calc(100% - 20px)}
+.v3bar button{min-width:34px;height:34px;padding:0 9px;border:1px solid #cfd8e6;border-radius:10px;background:#ffffffd9;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#1c2a44;font:600 16px/1 system-ui,"Noto Sans TC",sans-serif;cursor:pointer}
+.v3bar button:hover{border-color:#4f74ff}
+.v3bar button:focus-visible{outline:3px solid #4f74ff;outline-offset:1px}
+.v3bar .v3tool{font-size:13px}
+.v3bar .v3tool[aria-pressed=true]{background:#1c2a44;border-color:#1c2a44;color:#fff}
+.v3hint{position:absolute;left:50%;bottom:12px;margin:0;padding:6px 12px;border-radius:99px;background:#0a1224b8;color:#fff;font-size:12.5px;white-space:nowrap;pointer-events:none;transform:translateX(-50%);transition:opacity .5s}
+.v3.used .v3hint{opacity:0}
+/* 3D 還在載入：先保留平面圖的位置 */
+.v3wait{position:relative}
+.v3wait>.lpSvg,.v3wait>.pm2d,.v3wait>.dc2d{visibility:hidden}
+.v3wait::after{content:"載入 3D 模型…";position:absolute;inset:0;display:grid;place-items:center;border-radius:18px;color:var(--muted);font-size:14px;
+  background:linear-gradient(100deg,#eef3fa 30%,#f9fbff 50%,#eef3fa 70%) 0 0/200% 100%;animation:v3load 1.2s linear infinite}
+@keyframes v3load{to{background-position:-200% 0}}
+.is3d>.lpSvg,.is3d>.pm2d,.is3d>.dc2d{display:none}
+#dcSvg.over>:not(.dcEndBox){display:none}
+/* 3D 印表機的零件圓點 */
+.lp3Dot{width:34px;height:34px;margin:-17px 0 0 -17px;padding:0;border:0;border-radius:50%;background:none;transition:opacity .25s}
+.lp3Dot::before{content:"";position:absolute;inset:8px;box-sizing:border-box;border:3.5px solid #4f74ff;border-radius:50%;background:#fff;box-shadow:0 2px 8px #1c2a6b55}
+.lp3Dot::after{content:"";position:absolute;inset:7px;border:2.5px solid #4f74ff;border-radius:50%;animation:lp3Pulse 1.9s ease-out infinite}
+@keyframes lp3Pulse{from{transform:scale(1);opacity:.9}to{transform:scale(2.1);opacity:0}}
+.lp3Dot.seen::before{background:#3048e8}
+.lp3Dot.on::before{background:#ff6fcf}
+.hunting .lp3Dot::before{background:#fff}
+.hunting .lp3Dot.got::before{border-color:#0b8457;background:#0b8457}
+.hunting .lp3Dot.got::after{display:none}
+.lpHot.lp3Dot.bad{animation:none}
+.lp3Dot.bad::before{border-color:var(--red);background:var(--red);animation:qMiss .45s ease}
+.lp3Dot.back{opacity:.38}
+.lp3Dot.on,.lp3Dot:hover,.lp3Dot:focus-visible{opacity:1;z-index:2}
+.lp3Dot:focus-visible{outline:3px solid #4f74ff;outline-offset:2px}
+.lp3Lbl{display:none;position:absolute;left:50%;bottom:calc(100% + 2px);padding:6px 12px;border-radius:10px;background:#0a1224;box-shadow:0 0 0 2px #4f74ff;color:#fff;font:700 14px/1.2 "Noto Sans TC",sans-serif;white-space:nowrap;transform:translateX(-50%)}
+.lp3Dot.on .lp3Lbl{display:block}
+.hunting .lp3Lbl{display:none!important}
+/* 列印醫生在 3D 上點過的記號 */
+.dc3Mark{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;pointer-events:none!important}
+.dc3Mark.ok{border:3px solid #fff;background:#0b8457;box-shadow:0 2px 8px #0b845788}
+.dc3Mark.no::before,.dc3Mark.no::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:4px;margin:-2px 0 0 -10px;border-radius:2px;background:var(--red);box-shadow:0 0 0 1.5px #fff}
+.dc3Mark.no::before{transform:rotate(45deg)}
+.dc3Mark.no::after{transform:rotate(-45deg)}
+@media (max-width:560px){
+  .v3{border-radius:14px}
+  .v3bar{right:8px;top:8px;gap:5px}
+  .v3bar button{min-width:32px;height:32px;padding:0 7px}
+  .v3hint{bottom:8px}
+}
+@media (prefers-reduced-motion:reduce){.lp3Dot::after,.v3wait::after{animation:none}}
+html.fx-still .lp3Dot::after,html.fx-still .v3wait::after{animation:none}
+.lp3Dot.low .lp3Lbl{top:calc(100% + 2px);bottom:auto}
