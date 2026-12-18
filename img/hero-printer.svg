@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 632" role="img" aria-labelledby="t">
+  <title id="t">3D 印表機插畫：黑色機架的 FDM 印表機正在列印紅色花瓶</title>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#d9d3ca" stroke-width="1"/>
+    </pattern>
+    <pattern id="tex" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#2b2b2e"/>
+      <circle cx="1.5" cy="1.5" r=".8" fill="#3b3b3f"/>
+      <circle cx="4.5" cy="4.2" r=".7" fill="#353539"/>
+    </pattern>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f8de8"/><stop offset="1" stop-color="#2a63c4"/>
+    </linearGradient>
+    <linearGradient id="vase" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b81f1a"/><stop offset=".45" stop-color="#e8443c"/><stop offset="1" stop-color="#a81c17"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#ffb347" stop-opacity=".95"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow">
+      <stop offset="0" stop-color="#2a2016" stop-opacity=".22"/><stop offset="1" stop-color="#2a2016" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="vaseClip">
+      <path d="M287 452c-6-14-8-30-2-46 7-18 12-30 10-48l-1-8h62l-1 8c-2 18 3 30 10 48 6 16 4 32-2 46z"/>
+    </clipPath>
+  </defs>
+
+  <!-- background: drafting grid on a warm light panel -->
+  <rect x="20" y="4" width="600" height="624" rx="28" fill="#f3efe8"/>
+  <rect x="20" y="4" width="600" height="624" rx="28" fill="url(#grid)" opacity=".7"/>
+  <circle cx="500" cy="170" r="96" fill="#fbe3df"/>
+
+  <!-- spec label, like a drawing's title block -->
+  <g font-family="system-ui,-apple-system,'Segoe UI','PingFang TC','Noto Sans TC',sans-serif">
+    <text x="596" y="40" font-size="14" fill="#7d746a" text-anchor="end">列印尺寸</text>
+    <text x="596" y="62" font-size="15" font-weight="700" fill="#3b3631" text-anchor="end">300 × 300 × 300 mm</text>
+  </g>
+  <path d="M474 74h122" stroke="#d42a24" stroke-width="3"/>
+
+  <!-- ground shadow -->
+  <ellipse cx="320" cy="586" rx="250" ry="22" fill="url(#shadow)"/>
+
+  <!-- spool and holder on top -->
+  <path d="M226 96v-14" stroke="#1c1c1e" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="226" cy="58" r="44" fill="#1c1c1e"/>
+  <circle cx="226" cy="58" r="37" fill="#d42a24"/>
+  <circle cx="226" cy="58" r="37" fill="none" stroke="#b5231e" stroke-width="2" stroke-dasharray="2 4"/>
+  <circle cx="226" cy="58" r="16" fill="#1c1c1e"/>
+  <circle cx="226" cy="58" r="6" fill="#f3efe8"/>
+  <g fill="#f3efe8" opacity=".9"><circle cx="226" cy="30" r="3.5"/><circle cx="250" cy="72" r="3.5"/><circle cx="202" cy="72" r="3.5"/></g>
+
+  <!-- frame: two uprights and a top beam (side faces darker) -->
+  <path d="M490 104l14-10v344l-14 10z" fill="#0d0d0f"/>
+  <path d="M150 104h340l14-10H164z" fill="#2c2c30"/>
+  <rect x="150" y="104" width="24" height="344" fill="#1c1c1e"/>
+  <rect x="466" y="104" width="24" height="344" fill="#1c1c1e"/>
+  <rect x="150" y="104" width="340" height="24" fill="#1c1c1e"/>
+  <path d="M174 128h292" stroke="#3a3a3f" stroke-width="2"/>
+  <path d="M162 112v330M478 112v330" stroke="#33333a" stroke-width="2"/>
+
+  <!-- filament tube from spool into the toolhead -->
+  <path d="M232 100c10 60 90 50 92 128" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"/>
+  <path d="M232 100c10 60 90 50 92 128" fill="none" stroke="#d42a24" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- drag chain -->
+  <path d="M440 128c0 56-24 104-78 116" fill="none" stroke="#1c1c1e" stroke-width="14"/>
+  <path d="M440 128c0 56-24 104-78 116" fill="none" stroke="#3d3d42" stroke-width="10" stroke-dasharray="7 4"/>
+
+  <!-- X gantry with linear rail -->
+  <rect x="174" y="244" width="292" height="26" fill="#232326"/>
+  <rect x="174" y="250" width="292" height="7" fill="#7a3b2a"/>
+  <path d="M174 266h292" stroke="#3a3a3f" stroke-width="2"/>
+
+  <!-- toolhead -->
+  <rect x="286" y="226" width="80" height="94" rx="10" fill="#141416"/>
+  <rect x="286" y="226" width="80" height="16" rx="8" fill="#26262a"/>
+  <circle cx="326" cy="276" r="25" fill="#0a0a0b"/>
+  <circle cx="326" cy="276" r="25" fill="none" stroke="#3a3a3f" stroke-width="2"/>
+  <g stroke="#2f2f34" stroke-width="3"><path d="M307 276h38M326 257v38M313 263l26 26M339 263l-26 26"/></g>
+  <circle cx="326" cy="276" r="7" fill="#26262a"/>
+  <rect x="366" y="262" width="9" height="20" rx="3" fill="#d42a24"/>
+  <path d="M318 320h16l-5 14h-6z" fill="#b9a27a"/>
+
+  <!-- build plate in perspective, with texture -->
+  <path d="M206 410h258l-28 44H176z" fill="#151517"/>
+  <path d="M210 412h250l-24 38H182z" fill="url(#tex)"/>
+
+  <!-- red vase being printed, with layer lines -->
+  <g clip-path="url(#vaseClip)">
+    <rect x="270" y="340" width="110" height="120" fill="url(#vase)"/>
+    <g stroke="#7f1511" stroke-width="1" opacity=".45">
+      <path d="M270 356h110M270 362h110M270 368h110M270 374h110M270 380h110M270 386h110M270 392h110M270 398h110M270 404h110M270 410h110M270 416h110M270 422h110M270 428h110M270 434h110M270 440h110M270 446h110"/>
+    </g>
+  </g>
+  <ellipse cx="324" cy="350" rx="31" ry="6" fill="#f36a62"/>
+  <ellipse cx="324" cy="350" rx="23" ry="3.5" fill="#c92a23"/>
+  <ellipse cx="326" cy="342" rx="22" ry="12" fill="url(#glow)"/>
+  <path d="M326 334v12" stroke="#d42a24" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- base with touchscreen -->
+  <path d="M136 454h368l-16 22H120z" fill="#2c2c30"/>
+  <path d="M504 454v108l-16 22V476z" fill="#0d0d0f"/>
+  <rect x="120" y="476" width="368" height="108" rx="6" fill="#1c1c1e"/>
+  <path d="M126 482h356" stroke="#38383d" stroke-width="2"/>
+  <rect x="250" y="494" width="132" height="76" rx="8" fill="#0a0a0b"/>
+  <rect x="256" y="500" width="120" height="64" rx="4" fill="url(#screen)"/>
+  <g fill="#dbe8ff">
+    <rect x="262" y="506" width="12" height="52" rx="3" opacity=".35"/>
+    <circle cx="268" cy="514" r="3"/><circle cx="268" cy="526" r="3"/><circle cx="268" cy="538" r="3"/><circle cx="268" cy="550" r="3"/>
+    <rect x="282" y="508" width="40" height="6" rx="3"/>
+    <rect x="282" y="520" width="86" height="22" rx="5" opacity=".3"/>
+  </g>
+  <rect x="282" y="550" width="86" height="6" rx="3" fill="#ffffff" opacity=".35"/>
+  <rect x="282" y="550" width="58" height="6" rx="3" fill="#ffffff"/>
+  <!-- USB stick on the left of the base, warning sticker by the plate -->
+  <rect x="104" y="512" width="22" height="12" rx="3" fill="#d42a24"/>
+  <path d="M434 492l10 17h-20z" fill="#f2c200" stroke="#1c1c1e" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect x="452" y="560" width="26" height="6" rx="3" fill="#3a3a3f"/>
+
+  <!-- feet -->
+  <rect x="136" y="584" width="40" height="10" rx="3" fill="#0d0d0f"/>
+  <rect x="432" y="584" width="40" height="10" rx="3" fill="#0d0d0f"/>
+</svg>
