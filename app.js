@@ -733,7 +733,7 @@ function renderLicense() {
 function renderVerify() {
   const v = $('#verify');
   v.innerHTML = `<section class="chHead"><div class="wrap"><div class="crumb"><a href="#home">學習地圖</a> · 驗證駕照</div><h1>驗證列印駕照</h1>
-      <p>給器材長用：照著學員傳來的駕照圖片填資料，確認證號和圖片上的資料對得上。</p></div></section>
+      <p>器材組工作人員專用：照著學員傳來的駕照圖片填資料，確認證號和圖片上的資料對得上。</p></div></section>
     <div class="examWrap">
       <form class="form vForm" id="vForm" novalidate>
         <label for="vName">姓名<input id="vName" autocomplete="off" required></label>

@@ -309,6 +309,7 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
 /* footer, dialog */
 .foot{border-top:1px solid var(--line);padding:28px var(--gut);font-size:14px;color:var(--muted)}
 .foot p{margin:0 0 6px}
+.foot .staff{margin-top:14px;font-size:12px}.foot .staff a{color:var(--muted);opacity:.8}
 .dialog{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50;padding:16px}
 .dialogBox{background:var(--bg);color:var(--ink);border-radius:14px;padding:22px;max-width:420px;width:100%}
 .dialogBtns{display:flex;justify-content:flex-end;gap:10px;margin-top:10px;flex-wrap:wrap}
