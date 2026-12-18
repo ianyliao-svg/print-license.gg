@@ -452,26 +452,225 @@ function loadQR(i = 0) {
   }).then(() => window.qrcode ? 0 : Promise.reject()).catch(() => loadQR(i + 1));
 }
 
+// 慶祝動畫：彩帶從畫面左下、右下兩側噴出
+function confetti(n = 160) {
+  if (reduce) return;
+  document.querySelectorAll('.confetti').forEach(c => c.remove());
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  if (!x) return;
+  c.className = 'confetti'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
+  const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, R = Math.random, g = .3;
+  c.width = W * dpr; c.height = H * dpr;
+  const cols = ['#d42a24', '#ff7a52', '#f5b700', '#151515', '#ffb4a6', '#2e9e5b', '#3d7be0'];
+  const P = Array.from({ length: n }, (_, i) => {
+    const s = i % 2 ? -1 : 1, vy = Math.sqrt(2 * g * H * (.45 + R() * .4)) * 1.1;
+    return {
+      x: s > 0 ? -10 : W + 10, y: H * (.7 + R() * .2), vx: s * W * (.18 + R() * .42) / (vy / g) * 1.3, vy: -vy,
+      w: 7 + R() * 7, h: 9 + R() * 9, r: R() * 6.3, vr: (R() - .5) * .3, t: R() * 6.3, c: cols[i % cols.length], round: R() < .25
+    };
+  });
+  const t0 = performance.now(); let last = t0;
+  (function f(now) {
+    const dt = Math.min(2.5, (now - last) / 16.7), age = now - t0; last = now;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+    x.globalAlpha = age > 4600 ? Math.max(0, 1 - (age - 4600) / 900) : 1;
+    let alive = 0;
+    for (const p of P) {
+      p.vx *= Math.pow(.985, dt); p.vy = Math.min(p.vy + g * dt, 2.6 + p.w * .12);
+      p.t += .1 * dt; p.x += (p.vx + (p.vy > 0 ? Math.sin(p.t) * .9 : 0)) * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      if (p.y > H + 20) continue;
+      alive++;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, Math.cos(p.t * 1.7)); x.fillStyle = p.c;
+      if (p.round) { x.beginPath(); x.arc(0, 0, p.w / 2, 0, 6.3); x.fill(); } else x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      x.restore();
+    }
+    if (alive && age < 5500 && c.isConnected) requestAnimationFrame(f); else c.remove();
+  })(t0);
+}
+function countUp(el, to, ms = 1300) {
+  if (reduce || !el) { if (el) el.textContent = to; return; }
+  const t0 = performance.now();
+  const f = now => {
+    const k = Math.min(1, (now - t0) / ms);
+    el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
+    if (k < 1 && el.isConnected) requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+}
+// 桌機滑鼠移到駕照上會跟著傾斜、反光
+function tilt(card) {
+  if (reduce || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  card.onpointermove = e => {
+    const r = card.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    card.style.setProperty('--ry', ((px - .5) * 14).toFixed(2) + 'deg');
+    card.style.setProperty('--rx', ((.5 - py) * 10).toFixed(2) + 'deg');
+    card.style.setProperty('--mx', (px * 100).toFixed(1) + '%'); card.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+    card.classList.add('tilt');
+  };
+  card.onpointerleave = () => { ['--rx', '--ry'].forEach(k => card.style.removeProperty(k)); card.classList.remove('tilt'); };
+}
+
+// 駕照圖片：用 canvas 畫一張 1200×800 的駕照（兩倍解析度），給學員存檔後傳到 LINE 群組
+const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+const MONO = 'ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace';
+const licRows = P => [['學號', P.sid], ...(P.dept ? [['系級', P.dept]] : []), ['成績', P.score + ' 分'], ['發照日期', P.date]];
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+function rrect(x, X, Y, w, h, r) {
+  x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r);
+  x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath();
+}
+function fitFont(x, t, weight, size, max, min = 16) {
+  do { x.font = `${weight} ${size}px ${FONT}`; } while (x.measureText(t).width > max && (size -= 2) >= min);
+}
+async function licenseImage(P) {
+  const text = '列印駕照恭喜通過結業考姓名證號核發可使用機台分合格' + P.name + licRows(P).flat().join('') + CFG.club + CFG.machines;
+  if (document.fonts?.load) {
+    const fonts = Promise.all([400, 700, 900].map(w => document.fonts.load(`${w} 40px "Noto Sans TC"`, text))).catch(() => 0);
+    await Promise.race([fonts, new Promise(r => setTimeout(r, 4000))]);
+  }
+  const pic = await loadImg('img/hero-printer.svg').catch(() => null);
+  try { return await drawLicense(P, pic); } catch (e) { return pic ? drawLicense(P, null).catch(() => null) : null; }
+}
+function drawLicense(P, pic) {
+  const W = 1200, H = 800, S = 2, c = document.createElement('canvas');
+  c.width = W * S; c.height = H * S;
+  const x = c.getContext('2d'); x.scale(S, S); x.textBaseline = 'alphabetic';
+  let seed = [...P.code].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  // 背景：暖色漸層、放射光、彩帶
+  let g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#fff7f2'); g.addColorStop(1, '#ffdcd0');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.save(); x.translate(W / 2, H / 2); x.fillStyle = 'rgba(255,255,255,.5)';
+  for (let i = 0; i < 28; i++) { x.rotate(Math.PI * 2 / 28); x.beginPath(); x.moveTo(0, 0); x.lineTo(-46, -1000); x.lineTo(46, -1000); x.fill(); }
+  x.restore();
+  const cols = ['#d42a24', '#ff7a52', '#f5b700', '#151515', '#ffb4a6', '#2e9e5b', '#3d7be0'];
+  for (let i = 0; i < 90; i++) {
+    x.save(); x.translate(rnd() * W, rnd() * H); x.rotate(rnd() * 6.3); x.fillStyle = cols[i % cols.length];
+    const w = 8 + rnd() * 8, h = 10 + rnd() * 10;
+    if (rnd() < .25) { x.beginPath(); x.arc(0, 0, w / 2, 0, 6.3); x.fill(); } else x.fillRect(-w / 2, -h / 2, w, h);
+    x.restore();
+  }
+  // 卡片
+  const X0 = 70, Y0 = 52, CW = 1060, CH = 680, M = 52;
+  x.save(); x.shadowColor = 'rgba(122,29,20,.3)'; x.shadowBlur = 60; x.shadowOffsetY = 24;
+  rrect(x, X0, Y0, CW, CH, 36); x.fillStyle = '#fbfaf7'; x.fill(); x.restore();
+  x.save(); rrect(x, X0, Y0, CW, CH, 36); x.clip(); x.translate(X0, Y0);
+  // 底紋
+  x.lineWidth = 1.2; x.strokeStyle = 'rgba(212,42,36,.07)';
+  for (let k = 0; k < 18; k++) {
+    x.beginPath();
+    for (let px = 0; px <= CW; px += 8) { const py = 190 + k * 26 + Math.sin(px / 70 + k * .55) * 16; px ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke();
+  }
+  // 上方紅色色帶
+  g = x.createLinearGradient(0, 0, CW, 150); g.addColorStop(0, '#b51d18'); g.addColorStop(.45, '#d42a24'); g.addColorStop(1, '#ff6a3d');
+  x.fillStyle = g; x.fillRect(0, 0, CW, 150);
+  x.save(); x.beginPath(); x.rect(0, 0, CW, 150); x.clip(); x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 3;
+  for (let i = -150; i < CW; i += 20) { x.beginPath(); x.moveTo(i, 150); x.lineTo(i + 150, 0); x.stroke(); }
+  x.restore();
+  x.fillStyle = '#fff'; x.font = `900 66px ${FONT}`; x.fillText('列印駕照', M, 90);
+  x.font = `700 18px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText('P R I N T   L I C E N S E   ·   P H R O Z E N   A R C O', M + 2, 124);
+  const [club1, ...club2] = CFG.club.split(' ');
+  x.textAlign = 'right'; x.fillStyle = '#fff'; x.font = `700 28px ${FONT}`; x.fillText(club1, CW - M, club2.length ? 70 : 86);
+  if (club2.length) { x.font = `700 22px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(club2.join(' '), CW - M, 104); }
+  x.textAlign = 'left';
+  // 插畫框
+  rrect(x, M, 190, 300, 330, 24); x.fillStyle = '#f3efe8'; x.fill(); x.strokeStyle = '#e3ddd3'; x.lineWidth = 2; x.stroke();
+  if (pic) { x.save(); rrect(x, M, 190, 300, 330, 24); x.clip(); x.drawImage(pic, M, 190 + 17, 300, 296); x.restore(); }
+  // 雷射標章
+  const hx = M + 282, hy = 500, hr = 50;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 14; x.shadowOffsetY = 4;
+  x.beginPath(); x.arc(hx, hy, hr, 0, 6.3);
+  if (x.createConicGradient) { g = x.createConicGradient(-1, hx, hy); ['#ffd1dc', '#ffe9a8', '#c8f2d6', '#bfe3ff', '#e1ccff', '#ffd1dc'].forEach((s, i, a) => g.addColorStop(i / (a.length - 1), s)); }
+  else { g = x.createRadialGradient(hx - 15, hy - 15, 5, hx, hy, hr); g.addColorStop(0, '#fff6c8'); g.addColorStop(1, '#ffc6b8'); }
+  x.fillStyle = g; x.fill(); x.restore();
+  x.lineWidth = 5; x.strokeStyle = '#fff'; x.beginPath(); x.arc(hx, hy, hr, 0, 6.3); x.stroke();
+  x.lineWidth = 1.5; x.strokeStyle = 'rgba(122,29,20,.35)'; x.beginPath(); x.arc(hx, hy, hr - 10, 0, 6.3); x.stroke();
+  x.textAlign = 'center'; x.fillStyle = '#7a1d14'; x.font = `900 28px ${FONT}`; x.fillText('合格', hx, hy + 6);
+  x.font = `700 12px ${FONT}`; x.fillText('P A S S', hx, hy + 26); x.textAlign = 'left';
+  // 欄位
+  const X1 = 400, label = (t, X, Y) => { x.font = `400 22px ${FONT}`; x.fillStyle = '#8a8279'; x.fillText(t, X, Y); };
+  label('姓名', X1, 214); fitFont(x, P.name, 900, 58, CW - X1 - M, 28); x.fillStyle = '#151515'; x.fillText(P.name, X1, 274);
+  licRows(P).forEach(([k, v], i) => {
+    const cx = X1 + (i % 2) * 304, ry = 332 + Math.floor(i / 2) * 94;
+    label(k, cx, ry);
+    fitFont(x, v, k === '成績' ? 900 : 700, 34, 284, 18); x.fillStyle = k === '成績' ? '#d42a24' : '#151515'; x.fillText(v, cx, ry + 44);
+  });
+  label('可使用機台', X1, 526); fitFont(x, CFG.machines, 700, 32, 340, 18); x.fillStyle = '#151515'; x.fillText(CFG.machines, X1, 570);
+  // 結業考通過印章
+  x.save(); x.translate(CW - 196, 540); x.rotate(-.17); x.globalAlpha = .92;
+  x.strokeStyle = '#d42a24'; x.lineWidth = 5; rrect(x, -128, -40, 256, 80, 14); x.stroke();
+  x.lineWidth = 2; rrect(x, -118, -30, 236, 60, 9); x.stroke();
+  x.fillStyle = '#d42a24'; x.font = `900 36px ${FONT}`; x.textAlign = 'center'; x.fillText('結業考通過', 0, 13); x.restore();
+  // 底部證號
+  x.setLineDash([8, 8]); x.strokeStyle = '#d9d2c7'; x.lineWidth = 2; x.beginPath(); x.moveTo(M, 608); x.lineTo(CW - M, 608); x.stroke(); x.setLineDash([]);
+  label('證號', M, 652); x.font = `700 28px ${MONO}`; x.fillStyle = '#151515'; x.fillText(P.code, M + 60, 653);
+  x.textAlign = 'right'; x.font = `400 20px ${FONT}`; x.fillStyle = '#8a8279'; x.fillText(CFG.club + ' 核發', CW - M, 652); x.textAlign = 'left';
+  x.restore();
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/png'));
+}
+
+const ICON = {
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1-4.5-4.2 6.1-.8z" fill="currentColor"/></svg>',
+  printer: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM4 8h16M10 8v4h4V8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 18h8M9.5 15.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+const MEDAL = `<svg viewBox="0 0 160 196" aria-hidden="true">
+  <defs><linearGradient id="mGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#f5b700"/><stop offset="1" stop-color="#d18f00"/></linearGradient>
+  <linearGradient id="mRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6a3d"/><stop offset="1" stop-color="#c21f1a"/></linearGradient></defs>
+  <path d="M46 112L26 186l26-12 16 22 14-70z" fill="#b51d18"/><path d="M114 112l20 74-26-12-16 22-14-70z" fill="#d42a24"/>
+  <circle cx="80" cy="78" r="70" fill="url(#mGold)"/><circle cx="80" cy="78" r="58" fill="url(#mRed)"/>
+  <circle cx="80" cy="78" r="52" fill="none" stroke="#ffffff55" stroke-width="2" stroke-dasharray="3 5"/>
+  <text x="80" y="92" text-anchor="middle" fill="#fff" font-size="46" font-weight="900" id="medalNum">0</text>
+  <text x="80" y="116" text-anchor="middle" fill="#ffe3d6" font-size="15" font-weight="700">分</text>
+  <text x="80" y="50" text-anchor="middle" fill="#ffe3d6" font-size="12" font-weight="700" letter-spacing="3">PASS</text></svg>`;
+
+let licUrl = null;
 function renderLicense() {
   const v = $('#license'), P = st.pass;
   if (!P) { location.replace('#exam'); return; }
   const SW = CFG.software || {}, os = [['win', 'Windows'], ['mac', 'Mac']];
   const has = os.filter(([k]) => SW[k]), miss = os.filter(([k]) => !SW[k]).map(([, n]) => n);
   const sw = (has.length ? `<div class="row">${has.map(([k, n]) => `<a class="btn" href="${esc(SW[k])}" target="_blank" rel="noopener">下載 ${n} 版</a>`).join('')}</div>` : '')
-    + (miss.length ? `<p>${miss.join('、')} 版安裝檔請在 LINE 群組向器材長索取。</p>` : '')
+    + (!has.length ? '<p>安裝檔請在 LINE 群組向器材長索取。</p>'
+      : miss.length ? `<p>目前只提供 ${has.map(([, n]) => n).join('、')} 版安裝檔；用 ${miss.join('、')} 的同學請在 LINE 群組詢問器材長。</p>` : '')
     + (SW.win ? `<p class="small">Windows 安裝時，「發行者」應顯示 PHROZEN TECH CO., LTD.；不是的話先不要安裝，並告訴器材長。</p>` : '');
-  v.innerHTML = `<section class="chHead"><div class="wrap"><div class="crumb"><a href="#home">學習地圖</a> · 我的駕照</div><h1>恭喜，你拿到列印駕照了</h1>
-      <p>截圖這張駕照，加入 LINE 群組後傳給器材長核對，就可以開始登記使用 Arco。</p></div></section>
+  const field = (k, val, cls = '') => `<div${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd>${esc(val)}</dd></div>`;
+  const sparks = [[-6, 18, 0], [104, 6, .5], [-18, 92, 1], [112, 84, 1.4], [20, -8, 1.8], [88, 136, .8]]
+    .map(([l, t, d]) => `<i class="spark" style="left:${l}%;top:${t}%;--d:${d}s"></i>`).join('');
+  v.innerHTML = `<section class="licHero"><div class="wrap">
+      <div class="crumb"><a href="#home">學習地圖</a> · 我的駕照</div>
+      <button class="medal" id="medal" type="button" aria-label="再放一次彩帶"><span class="rays"></span>${MEDAL}${sparks}</button>
+      <p class="kicker">結業考通過</p>
+      <h1>恭喜！<span class="nw">你拿到<span class="gold">列印駕照</span>了</span></h1>
+      <p class="lead">${esc(P.name)}，你完成了全部 ${CH.length} 章，並以 ${P.score} 分通過結業考。把駕照存成圖片傳到 LINE 群組，給器材長核對後就可以開始登記使用 Arco。</p>
+      <ul class="ach">
+        <li style="--d:1.5s"><b>${ICON.check}</b>${CH.length} 章全部過關</li>
+        <li style="--d:1.65s"><b>${ICON.star}</b>結業考 ${P.score} 分</li>
+        <li style="--d:1.8s"><b>${ICON.printer}</b>可使用 ${esc(CFG.machines.replace(/^Phrozen /, ''))}</li>
+      </ul></div></section>
     <div class="lic">
-      <div class="bigCard">
-        <div class="cardTop"><b>列印駕照</b><span>${esc(CFG.club)}</span></div>
-        <dl><dt>姓名</dt><dd>${esc(P.name)}</dd><dt>學號</dt><dd>${esc(P.sid)}</dd>${P.dept ? `<dt>系級</dt><dd>${esc(P.dept)}</dd>` : ''}
-          <dt>成績</dt><dd>${P.score} 分</dd><dt>發照日期</dt><dd>${esc(P.date)}</dd><dt>證號</dt><dd>${esc(P.code)}</dd><dt>機台</dt><dd>${esc(CFG.machines)}</dd></dl>
-        <span class="stamp">結業考通過</span>
+      <div class="licMain">
+        <div class="idWrap"><article class="idCard" id="idCard" aria-label="列印駕照">
+          <header class="idTop"><div><b>列印駕照</b><small>PRINT LICENSE<span> · PHROZEN ARCO</span></small></div><span>${esc(CFG.club).replace(' ', '<br>')}</span></header>
+          <div class="idBody">
+            <div class="idPic"><img src="img/hero-printer.svg" alt=""><span class="holo" aria-hidden="true"><b>合格</b><small>PASS</small></span></div>
+            <dl class="idF">${field('姓名', P.name, 'name')}${licRows(P).map(([k, val]) => field(k, val, k === '成績' ? 'score' : '')).join('')}${field('可使用機台', CFG.machines, 'full')}</dl>
+          </div>
+          <footer class="idFoot"><span>證號 <code>${esc(P.code)}</code></span></footer>
+          <span class="idStamp">結業考通過</span>
+          <span class="glare" aria-hidden="true"></span>
+        </article></div>
+        <div class="saveBox">
+          <button class="btn saveBtn" id="saveImg" type="button">${ICON.save}<span>儲存駕照圖片</span></button>
+          <p class="small" id="saveMsg" aria-live="polite">存成圖片後傳到 LINE 群組，給器材長核對。</p>
+          <figure class="savePrev" id="savePrev" hidden><img id="prevImg" alt="列印駕照圖片"><figcaption id="prevCap"></figcaption></figure>
+        </div>
       </div>
       <div class="next">
         <section><h3>1. 加入器材組 LINE 群組</h3>
-          <p class="small">用手機點按鈕；用電腦的話，掃下面的 QR Code。</p>
+          <p class="small">用手機點按鈕；用電腦的話，掃下面的 QR Code。加入後把駕照圖片傳到群組。</p>
           <div class="row"><a class="btn" href="${esc(CFG.lineUrl)}" target="_blank" rel="noopener">加入 LINE 群組</a><button class="btn ghost" id="copyLine" type="button">複製連結</button></div>
           <div class="qr" id="qr" aria-label="LINE 群組 QR Code"></div>
           <p class="small" id="copyMsg" aria-live="polite"></p>
@@ -489,6 +688,40 @@ function renderLicense() {
     const q = window.qrcode(0, 'M'); q.addData(CFG.lineUrl); q.make();
     const box = $('#qr'); if (box) box.innerHTML = q.createSvgTag(4, 2);
   }).catch(() => { const box = $('#qr'); if (box) box.remove(); });
+
+  // 慶祝：分數往上跳、彩帶、駕照跟著滑鼠傾斜
+  setTimeout(() => countUp($('#medalNum'), P.score), reduce ? 0 : 450);
+  if (!reduce) setTimeout(() => { if ($('#medal')?.isConnected && location.hash === '#license') confetti(); }, 350);
+  $('#medal').onclick = () => confetti(120);
+  tilt($('#idCard'));
+
+  // 儲存圖片：先在背景畫好，按下去時才能馬上開分享選單
+  const file = `列印駕照_${(P.sid || P.code).replace(/[\\/:*?"<>|\s]/g, '')}.png`;
+  const blobP = licenseImage(P).catch(() => null);
+  const msg = t => { $('#saveMsg').textContent = t; };
+  const preview = (b, cap) => {
+    if (licUrl) URL.revokeObjectURL(licUrl);
+    licUrl = URL.createObjectURL(b);
+    $('#prevImg').src = licUrl; $('#prevCap').textContent = cap; $('#savePrev').hidden = false;
+  };
+  $('#saveImg').onclick = async () => {
+    const btn = $('#saveImg'), label = btn.querySelector('span');
+    label.textContent = '產生圖片中…'; btn.disabled = true;
+    const b = await blobP;
+    label.textContent = '儲存駕照圖片'; btn.disabled = false;
+    if (!b) { msg('這個瀏覽器沒辦法產生圖片，請直接截圖上面的駕照。'); return; }
+    const inApp = /\bLine\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+    if (inApp) { preview(b, '長按圖片就能儲存；或用 Safari、Chrome 開啟這個網頁再按一次「儲存駕照圖片」。'); msg('在 LINE 裡開啟的網頁沒辦法直接下載，請長按下面的圖片儲存，或直接截圖。'); return; }
+    const f = new File([b], file, { type: 'image/png' });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f] }); msg('在分享選單選「儲存影像」存到相簿，或直接選 LINE 傳到群組。'); return; }
+      catch (e) { if (e.name === 'AbortError') { msg('已取消。想存的話再按一次，或長按下面的圖片儲存。'); preview(b, '長按圖片也能儲存。'); return; } }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = file;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    msg(`已下載「${file}」，在下載資料夾裡。傳到 LINE 群組給器材長核對就完成了。`);
+    preview(b, '沒有看到下載的檔案？在圖片上按右鍵（手機長按）選「儲存圖片」。');
+  };
 }
 
 /* ---------- 路由 ---------- */
@@ -502,6 +735,7 @@ function route() {
 function show() {
   const h = location.hash.slice(1) || 'home';
   document.querySelectorAll('main.view').forEach(m => { m.hidden = true; });
+  document.querySelectorAll('.confetti').forEach(c => c.remove());
   let id = 'home';
   if (h.startsWith('c-') && byId[h.slice(2)]) { id = 'chapter'; renderChapter(byId[h.slice(2)]); document.title = byId[h.slice(2)].title + '｜列印駕照'; }
   else if (h === 'exam') { id = 'exam'; renderExam(); document.title = '結業考｜列印駕照'; }
