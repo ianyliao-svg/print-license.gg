@@ -4,8 +4,9 @@
  * 這個專案還需要另一個指令碼檔案「Logic」，內容是網站的 booking/logic.js。
  */
 
-// 管理密碼：只存在這裡，網站原始碼看不到。貼上後請改成你要的密碼。
+// 管理密碼：只存在這裡，網站原始碼看不到。貼上後請改成你要的密碼（前後保留單引號）。
 const ADMIN_PASSWORD = '請改成管理密碼';
+const PLACEHOLDER_PW = '請改成管理密碼';
 const SHOT_FOLDER = '列印預約截圖';     // 截圖存在雲端硬碟的這個資料夾
 const ARCHIVE_DAYS = 60;                // 結束超過 60 天的預約搬到「預約封存」
 
@@ -28,8 +29,10 @@ function handle_(req) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return json_({ ok: false, error: '現在使用的人太多，請稍後再試一次。' });
   try {
+    check_();
     const db = load_();
-    const isAdmin = ADMIN_PASSWORD !== '請改成管理密碼' && String(req.pw || '') === ADMIN_PASSWORD;
+    const pw = String(ADMIN_PASSWORD);
+    const isAdmin = pw !== PLACEHOLDER_PW && pw !== '' && String(req.pw || '') === pw;
     const res = Logic.dispatch(db, req, Date.now(), IO, isAdmin);
     if (db.dirty) save_(db);
     return json_(res);
@@ -40,12 +43,23 @@ function handle_(req) {
     lock.releaseLock();
   }
 }
+// 常見的安裝錯誤，給看得懂的訊息
+function check_() {
+  if (typeof Logic === 'undefined') throw new Error('找不到 Logic：請新增一個叫 Logic 的指令碼檔案，把網站的 booking/logic.js 整個貼進去（取代原本的內容，不要貼在 myFunction 裡面），存檔後重新部署。');
+  ss_();
+}
+function ss_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('找不到試算表：請從試算表上方的「擴充功能 → Apps Script」打開專案再貼程式，不要在 script.google.com 另外新增專案。');
+  return ss;
+}
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /* ---------- 第一次安裝時手動執行一次 ---------- */
 function setup() {
-  if (ADMIN_PASSWORD === '請改成管理密碼') throw new Error('請先把第 8 行的 ADMIN_PASSWORD 改成你的管理密碼，存檔後再執行一次 setup。');
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (String(ADMIN_PASSWORD) === PLACEHOLDER_PW) throw new Error('請先把最上面的 ADMIN_PASSWORD 改成你的管理密碼，存檔後再執行一次 setup。');
+  check_();
+  const ss = ss_();
   Object.keys(TABS).forEach(k => tab_(ss, k));
   const first = ss.getSheetByName('工作表1') || ss.getSheetByName('Sheet1');
   if (first && first.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(first);
@@ -117,7 +131,7 @@ function bookingRow_(b) {
 }
 
 function load_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet(), db = Logic.fresh();
+  const ss = ss_(), db = Logic.fresh();
   db.bookings = rows_(tab_(ss, 'bookings'), 14).filter(r => r[0] !== '').map(r => ({
     id: String(r[0]), created: t_(r[1]), name: String(r[2]), sid: Logic.normSid(r[3]), machine: machineId_(r[4]),
     start: t_(r[5]), end: t_(r[6]), est: Number(r[7]) || 0, status: statusId_(r[8]), startedAt: t_(r[9]), doneAt: t_(r[10]),
@@ -148,7 +162,7 @@ function load_() {
 }
 
 function save_(db) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet(), now = Date.now();
+  const ss = ss_(), now = Date.now();
   const old = b => b.end < now - ARCHIVE_DAYS * Logic.DAY && ['done', 'cancelled', 'noshow'].indexOf(b.status) >= 0;
   const keep = db.bookings.filter(b => !old(b)), gone = db.bookings.filter(old);
   if (gone.length) { const a = tab_(ss, 'archive'); writeRows_(a, a.getLastRow() + 1, gone.map(bookingRow_), 14); }
