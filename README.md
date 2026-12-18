@@ -27,7 +27,7 @@
 ```js
 config: {
   lineUrl: 'https://line.me/R/ti/g/…',  // LINE 群組連結（換群組時改這裡）
-  softwareUrl: '',                       // 切片軟體下載連結；空白時會顯示「請向器材長索取」
+  software: { win: '', mac: '' },        // 切片軟體下載連結（Windows、Mac）；空白的會顯示「請向器材長索取」
   softwareName: 'PhrozenOrca 切片軟體',
   passScore: 80,                         // 及格分數
   examPerPart: 15,                       // 每部分抽幾題
@@ -35,7 +35,7 @@ config: {
 }
 ```
 
-`softwareUrl` 可以填 Google Drive 共用資料夾的連結，放 Mac 和 Windows 的安裝檔。
+安裝檔太大，不放進網站檔案裡。建議在 GitHub repository 的 **Releases** 上傳安裝檔，再把下載連結填進 `software`；也可以用 Google Drive 的分享連結。
 
 ## 預計學習時間
 

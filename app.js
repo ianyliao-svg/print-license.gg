@@ -193,12 +193,11 @@ const ansText = q => q.type === 'order' ? q.items.map((x, i) => `${i + 1}. ${x}`
 
 function itemHTML(it, n, scope, quiz) {
   const q = it.q, name = `${scope}-${n}`, lock = quiz.locked;
-  const label = { single: '單選', multi: '複選', tf: '是非', order: '排序：用 ↑ ↓ 調整順序' }[q.type];
+  const label = { single: '單選', multi: '複選', tf: '是非', order: '排序：按住拖曳調整順序' }[q.type];
   let body;
   if (q.type === 'order') {
-    body = `<ol class="ord">${it.order.map((oi, k) => `<li><i>${k + 1}</i><span>${md(q.items[oi])}</span>
-      <button type="button" data-mv="-1" data-k="${k}" aria-label="往上移" ${k === 0 || lock ? 'disabled' : ''}>↑</button>
-      <button type="button" data-mv="1" data-k="${k}" aria-label="往下移" ${k === it.order.length - 1 || lock ? 'disabled' : ''}>↓</button></li>`).join('')}</ol>`;
+    body = `<ol class="ord">${it.order.map((oi, k) => `<li ${lock ? '' : 'tabindex="0"'} aria-label="第 ${k + 1} 項：${esc(q.items[oi].replace(/\*\*/g, ''))}${lock ? '' : '。可拖曳，或用方向鍵上下移動'}">
+      <i>${k + 1}</i><span>${md(q.items[oi])}</span>${lock ? '' : '<b class="grip" aria-hidden="true"></b>'}</li>`).join('')}</ol>`;
   } else {
     const opts = q.type === 'tf' ? ['對', '錯'] : q.opts, perm = q.type === 'tf' ? [0, 1] : it.perm;
     const type = q.type === 'multi' ? 'checkbox' : 'radio';
@@ -228,17 +227,63 @@ function mountQuiz(list, quiz, scope, onChange) {
     else it.pick = +inp.value;
     onChange && onChange();
   };
-  list.onclick = e => {
-    const b = e.target.closest('button[data-mv]'); if (!b || quiz.locked) return;
-    const li = b.closest('.q'), n = +li.dataset.n, it = quiz.items[n];
-    const k = +b.dataset.k, j = k + +b.dataset.mv;
-    if (j < 0 || j >= it.order.length) return;
-    [it.order[k], it.order[j]] = [it.order[j], it.order[k]];
+  // 排序題：把第 from 項移到第 to 項，重畫這一題
+  const moveTo = (qEl, from, to) => {
+    const n = +qEl.dataset.n, it = quiz.items[n];
+    it.order.splice(to, 0, it.order.splice(from, 1)[0]);
     const tmp = document.createElement('ol'); tmp.innerHTML = itemHTML(it, n, scope, quiz);
-    li.replaceWith(tmp.firstElementChild);
-    const again = list.querySelector(`.q[data-n="${n}"] button[data-k="${j}"][data-mv="${b.dataset.mv}"]`) || list.querySelector(`.q[data-n="${n}"] button[data-k="${j}"]:not([disabled])`);
-    again && again.focus();
+    qEl.replaceWith(tmp.firstElementChild);
     onChange && onChange();
+    return list.querySelector(`.q[data-n="${n}"] .ord`).children[to];
+  };
+  // 拖曳（滑鼠、觸控、觸控筆都用 Pointer Events）
+  list.onpointerdown = e => {
+    const li = e.target.closest('.ord li');
+    if (!li || quiz.locked || e.button > 0) return;
+    e.preventDefault();
+    const ol = li.parentElement, qEl = li.closest('.q'), rows = [...ol.children];
+    const from = rows.indexOf(li), rects = rows.map(r => r.getBoundingClientRect());
+    const step = rows.length > 1 ? rects[1].top - rects[0].top : rects[0].height;
+    const y0 = e.clientY; let to = from, dy = 0;
+    li.setPointerCapture(e.pointerId);
+    li.classList.add('drag'); ol.classList.add('dragging');
+    const move = ev => {
+      dy = ev.clientY - y0;
+      li.style.transform = `translateY(${dy}px) scale(1.02)`;
+      const mid = rects[from].top + rects[from].height / 2 + dy;
+      to = from;
+      rects.forEach((r, i) => {
+        const c = r.top + r.height / 2;
+        if (i > from && mid > c) to = i;
+        if (i < from && mid < c && to >= from) to = i;
+      });
+      rows.forEach((r, i) => {
+        if (i === from) return;
+        const s = from < to && i > from && i <= to ? -step : to < from && i >= to && i < from ? step : 0;
+        r.style.transform = s ? `translateY(${s}px)` : '';
+      });
+    };
+    const end = () => {
+      li.removeEventListener('pointermove', move); li.removeEventListener('pointerup', end); li.removeEventListener('pointercancel', end);
+      const before = li.getBoundingClientRect().top;
+      rows.forEach(r => { r.style.transform = ''; });
+      li.classList.remove('drag'); ol.classList.remove('dragging');
+      if (to === from) return;
+      const nu = moveTo(qEl, from, to);
+      // 放開後，從手指的位置滑進新位置
+      const d = before - nu.getBoundingClientRect().top;
+      if (!reduce && Math.abs(d) > 1) nu.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    };
+    li.addEventListener('pointermove', move); li.addEventListener('pointerup', end); li.addEventListener('pointercancel', end);
+  };
+  // 鍵盤：選到某一項後，用方向鍵上下移動
+  list.onkeydown = e => {
+    const li = e.target.closest('.ord li');
+    if (!li || quiz.locked || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const from = [...li.parentElement.children].indexOf(li), to = from + (e.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0 || to >= li.parentElement.children.length) return;
+    moveTo(li.closest('.q'), from, to).focus();
   };
   return draw;
 }
@@ -410,9 +455,11 @@ function loadQR(i = 0) {
 function renderLicense() {
   const v = $('#license'), P = st.pass;
   if (!P) { location.replace('#exam'); return; }
-  const sw = CFG.softwareUrl
-    ? `<a class="btn" href="${esc(CFG.softwareUrl)}" target="_blank" rel="noopener">下載 ${esc(CFG.softwareName)}</a>`
-    : `<p>安裝檔請在 LINE 群組向器材長索取（有 Mac 和 Windows 版）。</p>`;
+  const SW = CFG.software || {}, os = [['win', 'Windows'], ['mac', 'Mac']];
+  const has = os.filter(([k]) => SW[k]), miss = os.filter(([k]) => !SW[k]).map(([, n]) => n);
+  const sw = (has.length ? `<div class="row">${has.map(([k, n]) => `<a class="btn" href="${esc(SW[k])}" target="_blank" rel="noopener">下載 ${n} 版</a>`).join('')}</div>` : '')
+    + (miss.length ? `<p>${miss.join('、')} 版安裝檔請在 LINE 群組向器材長索取。</p>` : '')
+    + (SW.win ? `<p class="small">Windows 安裝時，「發行者」應顯示 PHROZEN TECH CO., LTD.；不是的話先不要安裝，並告訴器材長。</p>` : '');
   v.innerHTML = `<section class="chHead"><div class="wrap"><div class="crumb"><a href="#home">學習地圖</a> · 我的駕照</div><h1>恭喜，你拿到列印駕照了</h1>
       <p>截圖這張駕照，加入 LINE 群組後傳給器材長核對，就可以開始登記使用 Arco。</p></div></section>
     <div class="lic">

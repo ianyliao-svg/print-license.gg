@@ -177,17 +177,19 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
 .opt:has(input:checked){border-color:var(--ink);background:var(--band)}
 .tfRow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ord{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.ord li{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;border:2px solid var(--line);border-radius:10px;background:var(--card)}
+.ord li{position:relative;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 8px 8px 14px;border:2px solid var(--line);border-radius:10px;background:var(--card);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .22s var(--ease),border-color .2s,box-shadow .2s}
+.ord li:hover{border-color:var(--ink)}
+.ord li.drag{z-index:3;transition:none;cursor:grabbing;border-color:var(--red);box-shadow:0 14px 30px #0000002e}
+.ord li:focus-visible{outline-offset:2px}
+.grip{flex:none;width:30px;height:30px;border-radius:6px;background:radial-gradient(circle,#8b857d 1.6px,#0000 2px) 0 0/10px 10px;opacity:.8}
 .ord li span{flex:1}
 .ord li i{font-style:normal;font-weight:900;color:var(--red);min-width:1.4em}
-.ord button{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:18px;flex:none}
-.ord button:disabled{opacity:.3}
 .res{margin-top:10px;padding:10px 14px;border-radius:10px;font-size:15px;animation:drop .35s var(--ease) both}
 .res.ok{background:color-mix(in srgb,var(--ok) 10%,var(--bg));border:1px solid var(--ok)}
 .res.ok b{color:var(--ok)}
 .res.no{background:color-mix(in srgb,var(--red) 12%,var(--bg));border:1px solid var(--red)}
 .res.no b{color:var(--red)}
-.q.locked .opt,.q.locked .ord li{cursor:default}
+.q.locked .opt,.q.locked .ord li{cursor:default;touch-action:auto}
 .opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--card))}
 .opt.right::after{content:"✓ 正確答案";margin-left:auto;color:var(--ok);font-weight:700;font-size:14px;white-space:nowrap}
 .opt.wrong{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--card))}
