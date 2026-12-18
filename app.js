@@ -389,7 +389,7 @@ function renderLicense() {
         </section>
         <section><h3>2. 取得切片軟體</h3>${sw}
           <p class="small">安裝和基本操作請看第二部分第 5 章的官方教學影片。</p><a href="#c-a5">複習：切片：用 PhrozenOrca 準備檔案</a></section>
-        <section><h3>3. 開始使用前</h3><p>在群組登記機台編號和時段，遵守<a href="#c-a8">系學會使用規範</a>。</p></section>
+        <section><h3>3. 開始使用前</h3><p>在群組登記使用時間，遵守<a href="#c-a8">系學會使用規範</a>。</p></section>
       </div>
     </div>`;
   $('#copyLine').onclick = () => {
