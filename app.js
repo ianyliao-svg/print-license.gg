@@ -649,7 +649,7 @@ function renderLicense() {
       <button class="medal" id="medal" type="button" aria-label="再放一次彩帶"><span class="rays"></span>${MEDAL}${sparks}</button>
       <p class="kicker">結業考通過</p>
       <h1>恭喜！<span class="nw">你拿到<span class="gold">列印駕照</span>了</span></h1>
-      <p class="lead">${esc(P.name)}，你完成了全部 ${CH.length} 章，並以 ${P.score} 分通過結業考。把駕照存成圖片傳到 LINE 群組，給器材長核對後就可以開始登記使用 Arco。</p>
+      <p class="lead">${esc(P.name)}，你完成了全部 ${CH.length} 章，並以 ${P.score} 分通過結業考。把駕照存成圖片傳到 LINE 群組，給器材長核對後，就可以到列印預約網站預約 Arco。</p>
       <ul class="ach">
         <li style="--d:1.5s"><b>${ICON.check}</b>${CH.length} 章全部過關</li>
         <li style="--d:1.65s"><b>${ICON.star}</b>結業考 ${P.score} 分</li>
@@ -682,7 +682,10 @@ function renderLicense() {
         </section>
         <section><h3>2. 取得切片軟體</h3>${sw}
           <p class="small">安裝和基本操作請看第二部分第 5 章的官方教學影片。</p><a href="#c-a5">複習：切片：用 PhrozenOrca 準備檔案</a></section>
-        <section><h3>3. 開始使用前</h3><p>在群組登記使用時間，遵守<a href="#c-a8">系學會使用規範</a>。</p></section>
+        <section><h3>3. 預約機台</h3>
+          <p class="small">到列印預約網站登記時間、上傳切片截圖，系統會自動分配機台。線材自備，只能用拓竹（Bambu Lab）官方線材；教室自己到系辦借。</p>
+          <div class="row"><a class="btn" href="${esc(CFG.bookingUrl || 'booking/')}">去預約</a></div>
+          <p><a href="#c-a8">複習：系學會使用規範與記點</a></p></section>
       </div>
     </div>`;
   $('#copyLine').onclick = () => {
