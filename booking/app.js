@@ -195,7 +195,7 @@ function renderBoard() {
         ${S.machines.map(m => `<div class="tlRow${m.down ? ' down' : ''}"><span class="tlName">${m.name}${m.down ? '<em>維修中</em>' : ''}</span>
           <div class="tlTrack">${dayBs.filter(b => b.machine === m.id).map(bar).join('')}${nowLine}</div></div>`).join('')}
       </div></div>
-      <p class="small tlHint">往左右滑可以看整天；點色塊看詳細資料。灰色是已完成，紅色是列印中，淺紅是已預約。</p>`}
+      <p class="small tlHint">往左右滑可以看整天；點色塊看詳細資料。灰色是已完成，深藍是列印中，淺藍是已預約，紅色是超時。</p>`}
       <h3 class="dayTitle">${dayWord(d)}的預約</h3>
       ${dayBs.length ? `<ul class="blist">${dayBs.map(b => `<li data-id="${b.id}">
           <span class="bTime">${range(b)}</span>

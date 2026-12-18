@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>列印駕照</title>
-<meta name="claude:search" content="北科工設系學會的 3D 列印線上課程：先看影片學 FDM 3D 列印基礎，再學 Phrozen Arco 機台的進料、換色、退料與 USB 列印。每章有小測驗，兩部分都過關後參加結業考，考到 80 分就拿到「列印駕照」，可以加入器材組 LINE 群組並取得切片軟體。白底紅色重點的明亮教材網站，首頁有一台正在列印紅色花瓶的 3D 印表機插畫，內頁附機台照片與廠商教學影片。">
+<meta name="claude:search" content="北科工設系學會的 3D 列印線上課程：先看影片學 FDM 3D 列印基礎，再學 Phrozen Arco 機台的進料、換色、退料與 USB 列印。每章有小測驗，兩部分都過關後參加結業考，考到 80 分就拿到「列印駕照」，可以加入器材組 LINE 群組並取得切片軟體。冰白底、藍紫色和全息炫彩漸層的科技感教材網站，首頁有一台正在列印藍紫漸層花瓶的 3D 印表機插畫，內頁附機台照片與廠商教學影片。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#home" aria-label="回到首頁">
-    <svg viewBox="0 0 40 28" width="40" height="28" aria-hidden="true"><rect x="1" y="1" width="38" height="26" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="7" width="10" height="13" rx="1.5" fill="var(--red)"/><path d="M20 9h14M20 14h10M20 19h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <svg viewBox="0 0 40 28" width="40" height="28" aria-hidden="true"><defs><linearGradient id="brandHolo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#28d7ff"/><stop offset=".45" stop-color="#4f74ff"/><stop offset="1" stop-color="#b04cff"/></linearGradient></defs><rect x="1" y="1" width="38" height="26" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="7" width="10" height="13" rx="1.5" fill="url(#brandHolo)"/><path d="M20 9h14M20 14h10M20 19h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     <span>列印駕照</span>
   </a>
   <nav>
@@ -28,7 +28,7 @@
   <section class="hero">
     <div class="heroText">
       <p class="kicker">北科工設系學會 器材組 · Phrozen Arco × 3 台</p>
-      <h1>考到列印駕照，<br>就能自己開 Arco</h1>
+      <h1>考到<em>列印駕照</em>，<br>就能自己開 Arco</h1>
       <p class="lead">先看影片學 3D 列印基礎，再一步一步學系上這台 Arco 怎麼進料、換色、開始列印。每章小測驗全對才過關；兩部分都完成後參加結業考，考到 80 分就能加入器材組 LINE 群組，並取得 PhrozenOrca 切片軟體。</p>
       <div class="stats" id="stats"></div>
       <div class="cta">
@@ -39,7 +39,7 @@
       <div class="card" id="heroCard" aria-live="polite">
         <div class="cardTop"><b>列印駕照</b><span>Phrozen Arco</span></div>
         <div class="cardBody">
-          <svg viewBox="0 0 60 72" class="cardIcon" aria-hidden="true"><rect x="4" y="4" width="52" height="64" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><rect x="10" y="18" width="40" height="5" fill="currentColor"/><rect x="24" y="23" width="12" height="9" fill="var(--red)"/><path d="M14 58h32M18 52h24M22 46h16" stroke="var(--red)" stroke-width="4"/></svg>
+          <svg viewBox="0 0 60 72" class="cardIcon" aria-hidden="true"><rect x="4" y="4" width="52" height="64" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><rect x="10" y="18" width="40" height="5" fill="currentColor"/><rect x="24" y="23" width="12" height="9" fill="var(--acc)"/><path d="M14 58h32M18 52h24M22 46h16" stroke="var(--acc)" stroke-width="4"/></svg>
           <dl>
             <dt>持有人</dt><dd id="cardName">還沒報名結業考</dd>
             <dt>狀態</dt><dd id="cardState">學習中</dd>
@@ -49,7 +49,7 @@
       </div>
     </div>
     <figure class="heroPic">
-      <img src="img/hero-printer.svg" alt="3D 印表機插畫：黑色機架的 FDM 印表機正在列印紅色花瓶" width="640" height="632">
+      <img src="img/hero-printer.svg" alt="3D 印表機插畫：黑色機架的 FDM 印表機正在列印藍紫漸層的花瓶" width="640" height="632">
     </figure>
   </section>
 

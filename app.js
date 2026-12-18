@@ -148,7 +148,7 @@ function renderHome() {
     const n = doneIn(p);
     $('#part-' + p.id).innerHTML = `<div class="wrap">
       <div class="partHead"><div><h2>${esc(p.name)}</h2><p>${esc(p.blurb)}</p></div>
-      <div class="count">${n}<small> / ${p.chapters.length} 章過關</small></div></div>
+      <div class="count"><b>${n}</b><small> / ${p.chapters.length} 章過關</small></div></div>
       <ol class="grid">${p.chapters.map((c, i) => `<li><a class="chap ${st.done[c.id] ? 'done' : ''}" href="#c-${c.id}">
         <span class="num">${st.done[c.id] ? '✓' : i + 1}</span>
         <span><h3>${esc(c.title)}</h3><p>${esc(c.sum)}</p>
@@ -525,7 +525,7 @@ function confetti(n = 160) {
   c.className = 'confetti'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
   const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, R = Math.random, g = .3;
   c.width = W * dpr; c.height = H * dpr;
-  const cols = ['#d42a24', '#ff7a52', '#f5b700', '#151515', '#ffb4a6', '#2e9e5b', '#3d7be0'];
+  const cols = ['#28d7ff', '#4f74ff', '#9b5cff', '#ff6fcf', '#5ef2d0', '#0a1224', '#b9c8ff'];
   const P = Array.from({ length: n }, (_, i) => {
     const s = i % 2 ? -1 : 1, vy = Math.sqrt(2 * g * H * (.45 + R() * .4)) * 1.1;
     return {
@@ -601,13 +601,17 @@ function drawLicense(P, pic) {
   const x = c.getContext('2d'); x.scale(S, S); x.textBaseline = 'alphabetic';
   let seed = [...P.code].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
-  // 背景：暖色漸層、放射光、彩帶
-  let g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#fff7f2'); g.addColorStop(1, '#ffdcd0');
+  // 背景：冷色漸層、炫彩光暈、放射光、彩帶
+  let g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#f2f8ff'); g.addColorStop(1, '#e4e2ff');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
+  [[180, 120, '143,220,255'], [1040, 160, '201,166,255'], [980, 720, '255,182,232'], [200, 700, '94,242,208']].forEach(([gx, gy, c]) => {
+    const r = x.createRadialGradient(gx, gy, 0, gx, gy, 420); r.addColorStop(0, `rgba(${c},.55)`); r.addColorStop(1, `rgba(${c},0)`);
+    x.fillStyle = r; x.fillRect(0, 0, W, H);
+  });
   x.save(); x.translate(W / 2, H / 2); x.fillStyle = 'rgba(255,255,255,.5)';
   for (let i = 0; i < 28; i++) { x.rotate(Math.PI * 2 / 28); x.beginPath(); x.moveTo(0, 0); x.lineTo(-46, -1000); x.lineTo(46, -1000); x.fill(); }
   x.restore();
-  const cols = ['#d42a24', '#ff7a52', '#f5b700', '#151515', '#ffb4a6', '#2e9e5b', '#3d7be0'];
+  const cols = ['#28d7ff', '#4f74ff', '#9b5cff', '#ff6fcf', '#5ef2d0', '#0a1224', '#b9c8ff'];
   for (let i = 0; i < 90; i++) {
     x.save(); x.translate(rnd() * W, rnd() * H); x.rotate(rnd() * 6.3); x.fillStyle = cols[i % cols.length];
     const w = 8 + rnd() * 8, h = 10 + rnd() * 10;
@@ -616,19 +620,21 @@ function drawLicense(P, pic) {
   }
   // 卡片
   const X0 = 70, Y0 = 52, CW = 1060, CH = 680, M = 52;
-  x.save(); x.shadowColor = 'rgba(122,29,20,.3)'; x.shadowBlur = 60; x.shadowOffsetY = 24;
-  rrect(x, X0, Y0, CW, CH, 36); x.fillStyle = '#fbfaf7'; x.fill(); x.restore();
+  x.save(); x.shadowColor = 'rgba(28,42,107,.32)'; x.shadowBlur = 60; x.shadowOffsetY = 24;
+  rrect(x, X0, Y0, CW, CH, 36); x.fillStyle = '#fbfcff'; x.fill(); x.restore();
   x.save(); rrect(x, X0, Y0, CW, CH, 36); x.clip(); x.translate(X0, Y0);
   // 底紋
-  x.lineWidth = 1.2; x.strokeStyle = 'rgba(212,42,36,.07)';
+  x.lineWidth = 1.2; x.strokeStyle = 'rgba(48,72,232,.08)';
   for (let k = 0; k < 18; k++) {
     x.beginPath();
     for (let px = 0; px <= CW; px += 8) { const py = 190 + k * 26 + Math.sin(px / 70 + k * .55) * 16; px ? x.lineTo(px, py) : x.moveTo(px, py); }
     x.stroke();
   }
-  // 上方紅色色帶
-  g = x.createLinearGradient(0, 0, CW, 150); g.addColorStop(0, '#b51d18'); g.addColorStop(.45, '#d42a24'); g.addColorStop(1, '#ff6a3d');
+  // 上方深藍到紫的色帶，下緣一條炫彩線
+  g = x.createLinearGradient(0, 0, CW, 150); g.addColorStop(0, '#0e1c55'); g.addColorStop(.38, '#2a44d8'); g.addColorStop(.7, '#6b3cf0'); g.addColorStop(1, '#b0309a');
   x.fillStyle = g; x.fillRect(0, 0, CW, 150);
+  g = x.createLinearGradient(0, 0, CW, 0); ['#28d7ff', '#4f74ff', '#9b5cff', '#ff6fcf', '#5ef2d0'].forEach((cc, i, a) => g.addColorStop(i / (a.length - 1), cc));
+  x.fillStyle = g; x.fillRect(0, 144, CW, 8);
   x.save(); x.beginPath(); x.rect(0, 0, CW, 150); x.clip(); x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 3;
   for (let i = -150; i < CW; i += 20) { x.beginPath(); x.moveTo(i, 150); x.lineTo(i + 150, 0); x.stroke(); }
   x.restore();
@@ -639,37 +645,37 @@ function drawLicense(P, pic) {
   if (club2.length) { x.font = `700 22px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(club2.join(' '), CW - M, 104); }
   x.textAlign = 'left';
   // 插畫框
-  rrect(x, M, 190, 300, 330, 24); x.fillStyle = '#f3efe8'; x.fill(); x.strokeStyle = '#e3ddd3'; x.lineWidth = 2; x.stroke();
+  rrect(x, M, 190, 300, 330, 24); x.fillStyle = '#eef3fa'; x.fill(); x.strokeStyle = '#d8e0ec'; x.lineWidth = 2; x.stroke();
   if (pic) { x.save(); rrect(x, M, 190, 300, 330, 24); x.clip(); x.drawImage(pic, M, 190 + 17, 300, 296); x.restore(); }
   // 雷射標章
   const hx = M + 282, hy = 500, hr = 50;
   x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 14; x.shadowOffsetY = 4;
   x.beginPath(); x.arc(hx, hy, hr, 0, 6.3);
-  if (x.createConicGradient) { g = x.createConicGradient(-1, hx, hy); ['#ffd1dc', '#ffe9a8', '#c8f2d6', '#bfe3ff', '#e1ccff', '#ffd1dc'].forEach((s, i, a) => g.addColorStop(i / (a.length - 1), s)); }
-  else { g = x.createRadialGradient(hx - 15, hy - 15, 5, hx, hy, hr); g.addColorStop(0, '#fff6c8'); g.addColorStop(1, '#ffc6b8'); }
+  if (x.createConicGradient) { g = x.createConicGradient(-1, hx, hy); ['#bfefff', '#c9d4ff', '#e3ccff', '#ffd1f0', '#c8fff0', '#bfefff'].forEach((s, i, a) => g.addColorStop(i / (a.length - 1), s)); }
+  else { g = x.createRadialGradient(hx - 15, hy - 15, 5, hx, hy, hr); g.addColorStop(0, '#e6f7ff'); g.addColorStop(1, '#e3ccff'); }
   x.fillStyle = g; x.fill(); x.restore();
   x.lineWidth = 5; x.strokeStyle = '#fff'; x.beginPath(); x.arc(hx, hy, hr, 0, 6.3); x.stroke();
-  x.lineWidth = 1.5; x.strokeStyle = 'rgba(122,29,20,.35)'; x.beginPath(); x.arc(hx, hy, hr - 10, 0, 6.3); x.stroke();
-  x.textAlign = 'center'; x.fillStyle = '#7a1d14'; x.font = `900 28px ${FONT}`; x.fillText('合格', hx, hy + 6);
+  x.lineWidth = 1.5; x.strokeStyle = 'rgba(28,42,107,.35)'; x.beginPath(); x.arc(hx, hy, hr - 10, 0, 6.3); x.stroke();
+  x.textAlign = 'center'; x.fillStyle = '#1c2a6b'; x.font = `900 28px ${FONT}`; x.fillText('合格', hx, hy + 6);
   x.font = `700 12px ${FONT}`; x.fillText('P A S S', hx, hy + 26); x.textAlign = 'left';
   // 欄位
-  const X1 = 400, label = (t, X, Y) => { x.font = `400 22px ${FONT}`; x.fillStyle = '#8a8279'; x.fillText(t, X, Y); };
-  label('姓名', X1, 214); fitFont(x, P.name, 900, 58, CW - X1 - M, 28); x.fillStyle = '#151515'; x.fillText(P.name, X1, 274);
+  const X1 = 400, label = (t, X, Y) => { x.font = `400 22px ${FONT}`; x.fillStyle = '#5d6a80'; x.fillText(t, X, Y); };
+  label('姓名', X1, 214); fitFont(x, P.name, 900, 58, CW - X1 - M, 28); x.fillStyle = '#0a1224'; x.fillText(P.name, X1, 274);
   licRows(P).forEach(([k, v], i) => {
     const cx = X1 + (i % 2) * 304, ry = 332 + Math.floor(i / 2) * 94;
     label(k, cx, ry);
-    fitFont(x, v, k === '成績' ? 900 : 700, 34, 284, 18); x.fillStyle = k === '成績' ? '#d42a24' : '#151515'; x.fillText(v, cx, ry + 44);
+    fitFont(x, v, k === '成績' ? 900 : 700, 34, 284, 18); x.fillStyle = k === '成績' ? '#3048e8' : '#0a1224'; x.fillText(v, cx, ry + 44);
   });
-  label('可使用機台', X1, 526); fitFont(x, CFG.machines, 700, 32, 340, 18); x.fillStyle = '#151515'; x.fillText(CFG.machines, X1, 570);
+  label('可使用機台', X1, 526); fitFont(x, CFG.machines, 700, 32, 340, 18); x.fillStyle = '#0a1224'; x.fillText(CFG.machines, X1, 570);
   // 結業考通過印章
   x.save(); x.translate(CW - 196, 540); x.rotate(-.17); x.globalAlpha = .92;
-  x.strokeStyle = '#d42a24'; x.lineWidth = 5; rrect(x, -128, -40, 256, 80, 14); x.stroke();
+  x.strokeStyle = '#3048e8'; x.lineWidth = 5; rrect(x, -128, -40, 256, 80, 14); x.stroke();
   x.lineWidth = 2; rrect(x, -118, -30, 236, 60, 9); x.stroke();
-  x.fillStyle = '#d42a24'; x.font = `900 36px ${FONT}`; x.textAlign = 'center'; x.fillText('結業考通過', 0, 13); x.restore();
+  x.fillStyle = '#3048e8'; x.font = `900 36px ${FONT}`; x.textAlign = 'center'; x.fillText('結業考通過', 0, 13); x.restore();
   // 底部證號
-  x.setLineDash([8, 8]); x.strokeStyle = '#d9d2c7'; x.lineWidth = 2; x.beginPath(); x.moveTo(M, 608); x.lineTo(CW - M, 608); x.stroke(); x.setLineDash([]);
-  label('證號', M, 652); x.font = `700 28px ${MONO}`; x.fillStyle = '#151515'; x.fillText(P.code, M + 60, 653);
-  x.textAlign = 'right'; x.font = `400 20px ${FONT}`; x.fillStyle = '#8a8279'; x.fillText(CFG.club + ' 核發', CW - M, 652); x.textAlign = 'left';
+  x.setLineDash([8, 8]); x.strokeStyle = '#d3dbe7'; x.lineWidth = 2; x.beginPath(); x.moveTo(M, 608); x.lineTo(CW - M, 608); x.stroke(); x.setLineDash([]);
+  label('證號', M, 652); x.font = `700 28px ${MONO}`; x.fillStyle = '#0a1224'; x.fillText(P.code, M + 60, 653);
+  x.textAlign = 'right'; x.font = `400 20px ${FONT}`; x.fillStyle = '#5d6a80'; x.fillText(CFG.club + ' 核發', CW - M, 652); x.textAlign = 'left';
   x.restore();
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/png'));
 }
@@ -681,14 +687,14 @@ const ICON = {
   save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 const MEDAL = `<svg viewBox="0 0 160 196" aria-hidden="true">
-  <defs><linearGradient id="mGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#f5b700"/><stop offset="1" stop-color="#d18f00"/></linearGradient>
-  <linearGradient id="mRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6a3d"/><stop offset="1" stop-color="#c21f1a"/></linearGradient></defs>
-  <path d="M46 112L26 186l26-12 16 22 14-70z" fill="#b51d18"/><path d="M114 112l20 74-26-12-16 22-14-70z" fill="#d42a24"/>
-  <circle cx="80" cy="78" r="70" fill="url(#mGold)"/><circle cx="80" cy="78" r="58" fill="url(#mRed)"/>
+  <defs><linearGradient id="mRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ef2d0"/><stop offset=".28" stop-color="#28d7ff"/><stop offset=".52" stop-color="#4f74ff"/><stop offset=".76" stop-color="#9b5cff"/><stop offset="1" stop-color="#ff6fcf"/></linearGradient>
+  <linearGradient id="mCore" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2a8f"/><stop offset=".55" stop-color="#3048e8"/><stop offset="1" stop-color="#6b3cf0"/></linearGradient></defs>
+  <path d="M46 112L26 186l26-12 16 22 14-70z" fill="#1c2a6b"/><path d="M114 112l20 74-26-12-16 22-14-70z" fill="#3048e8"/>
+  <circle cx="80" cy="78" r="70" fill="url(#mRim)"/><circle cx="80" cy="78" r="58" fill="url(#mCore)"/>
   <circle cx="80" cy="78" r="52" fill="none" stroke="#ffffff55" stroke-width="2" stroke-dasharray="3 5"/>
   <text x="80" y="92" text-anchor="middle" fill="#fff" font-size="46" font-weight="900" id="medalNum">0</text>
-  <text x="80" y="116" text-anchor="middle" fill="#ffe3d6" font-size="15" font-weight="700">分</text>
-  <text x="80" y="50" text-anchor="middle" fill="#ffe3d6" font-size="12" font-weight="700" letter-spacing="3">PASS</text></svg>`;
+  <text x="80" y="116" text-anchor="middle" fill="#c9e9ff" font-size="15" font-weight="700">分</text>
+  <text x="80" y="50" text-anchor="middle" fill="#c9e9ff" font-size="12" font-weight="700" letter-spacing="3">PASS</text></svg>`;
 
 let licUrl = null;
 function renderLicense() {
