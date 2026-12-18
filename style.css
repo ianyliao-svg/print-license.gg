@@ -285,6 +285,17 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
 .savePrev{margin:16px 0 0;animation:up .5s var(--ease) both}
 .savePrev img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);box-shadow:0 10px 28px #0002;-webkit-touch-callout:default}
 .savePrev figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+/* verify page (for the equipment lead) */
+.vForm{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.vForm .wide{grid-column:1/-1}
+.vForm input#vCode{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.04em}
+.vRes{display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:14px;border:2px solid;margin:4px 0 24px;animation:pop .45s var(--ease) both}
+.vRes h3{margin:2px 0 4px;font-size:20px}.vRes p{margin:0}
+.vRes.ok{border-color:var(--ok);background:#eaf6ee}.vRes.ok h3,.vRes.ok .vIcon{color:var(--ok)}
+.vRes.bad{border-color:var(--red);background:#fdecea}.vRes.bad h3,.vRes.bad .vIcon{color:var(--red)}
+.vIcon{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#fff;border:2px solid;font-size:22px;font-weight:900;line-height:1}
+.vNote{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--band)}
+.vNote ul{margin:8px 0 0;padding-left:20px}.vNote li{margin:4px 0}
 .confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60}
 .next{display:grid;gap:16px}
 .next section{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--card)}
@@ -316,6 +327,7 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
   .licMain{max-width:560px;width:100%;margin:0 auto}
 }
 @media(max-width:520px){
+  .vForm{grid-template-columns:minmax(0,1fr)}
   .idTop small span{display:none}
   .idTop>span{font-size:12px}
   .top nav a:first-child{display:none}

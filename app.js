@@ -63,7 +63,7 @@ const io = !reduce && 'IntersectionObserver' in window ? new IntersectionObserve
   if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
 }), { rootMargin: '0px 0px -6% 0px' }) : null;
 if (io) document.documentElement.classList.add('anim');
-const RV = '.road>li, .partHead, .grid>li, .examPromo, .chBody>section, .chBody>nav, .q, .examWrap>:not(.qList), .next section';
+const RV = '.road>li, .partHead, .grid>li, .examPromo, .chBody>section, .chBody>nav, .q, .examWrap>:not(.qList):not(#vOut), .next section';
 function reveal(root) {
   if (!io) return;
   root.querySelectorAll(RV).forEach(el => {
@@ -409,6 +409,12 @@ function renderExam() {
   $('#eSubmit').onclick = submitExam;
 }
 
+// 證號：PL-發照日期-四碼。四碼由姓名、學號、發照日期、成績算出，器材長可以在 #verify 核對圖片有沒有被改過
+function licCode(name, sid, date, score) {
+  let h = 0; for (const ch of name + sid + date + score) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return `PL-${date.replace(/-/g, '').slice(2)}-${h.toString(36).toUpperCase().slice(-4).padStart(4, '0')}`;
+}
+
 async function submitExam() {
   const name = $('#fName').value.trim(), sid = $('#fSid').value.trim();
   if (!name || !sid) { await ask('請先填姓名和學號', '姓名和學號會印在列印駕照上。', '好', ''); (name ? $('#fSid') : $('#fName')).focus(); return; }
@@ -420,8 +426,7 @@ async function submitExam() {
   st.tries = (st.tries || 0) + 1;
   if (score >= CFG.passScore) {
     const date = today();
-    let h = 0; for (const ch of name + sid + date + score) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-    st.pass = { name, sid, dept: $('#fDept').value.trim(), score, date, code: `PL-${date.replace(/-/g, '').slice(2)}-${h.toString(36).toUpperCase().slice(-4).padStart(4, '0')}` };
+    st.pass = { name, sid, dept: $('#fDept').value.trim(), score, date, code: licCode(name, sid, date, score) };
     save(); exam = null; renderChrome();
     location.hash = 'license';
     return;
@@ -724,6 +729,51 @@ function renderLicense() {
   };
 }
 
+/* ---------- 驗證駕照（給器材長，不放在選單裡） ---------- */
+function renderVerify() {
+  const v = $('#verify');
+  v.innerHTML = `<section class="chHead"><div class="wrap"><div class="crumb"><a href="#home">學習地圖</a> · 驗證駕照</div><h1>驗證列印駕照</h1>
+      <p>給器材長用：照著學員傳來的駕照圖片填資料，確認證號和圖片上的資料對得上。</p></div></section>
+    <div class="examWrap">
+      <form class="form vForm" id="vForm" novalidate>
+        <label for="vName">姓名<input id="vName" autocomplete="off" required></label>
+        <label for="vSid">學號<input id="vSid" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+        <label for="vDate">發照日期<input id="vDate" type="date" required></label>
+        <label for="vScore">成績<input id="vScore" inputmode="numeric" autocomplete="off" placeholder="例：93" required></label>
+        <label for="vCode" class="wide">證號<input id="vCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例：PL-261218-AB12" required></label>
+        <div class="row wide"><button class="btn" type="submit">驗證</button><button class="btn ghost" type="reset">清除</button></div>
+      </form>
+      <div id="vOut" aria-live="polite"></div>
+      <section class="vNote"><h3>這個驗證能確認什麼</h3>
+        <ul><li><b>抓得到改過的圖片</b>：例如把別人駕照上的姓名、學號、日期或成績改掉，證號就會對不上。</li>
+          <li><b>抓不到懂程式的人</b>：網站是純前端，看得懂原始碼的人可以自己算出證號。新人第一次使用 Arco 時，請器材組的人在旁邊看他進料、開始列印。</li>
+          <li>姓名要打得和圖片上一模一樣（例如「台」和「臺」算不同字）。</li></ul></section>
+    </div>`;
+  const out = (ok, title, body) => {
+    $('#vOut').innerHTML = `<div class="vRes ${ok ? 'ok' : 'bad'}" role="status"><b class="vIcon" aria-hidden="true">${ok ? '✓' : '✕'}</b><div><h3>${title}</h3><p>${body}</p></div></div>`;
+    $('#vOut').scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  };
+  // 0／O、1／I／L 看起來很像，比對時當成同一個字
+  const loose = s => s.replace(/O/g, '0').replace(/[IL]/g, '1');
+  $('#vForm').onreset = () => { $('#vOut').innerHTML = ''; };
+  $('#vForm').onsubmit = e => {
+    e.preventDefault();
+    const name = $('#vName').value.trim(), sid = $('#vSid').value.trim(), date = $('#vDate').value, sc = $('#vScore').value.trim().replace(/\s*分$/, '');
+    const raw = $('#vCode').value.toUpperCase().replace(/\s+/g, '').replace(/[－–—_]/g, '-');
+    const miss = [[name, '姓名'], [sid, '學號'], [date, '發照日期'], [sc, '成績'], [raw, '證號']].filter(([x]) => !x).map(([, n]) => n);
+    if (miss.length) { out(false, '還沒填完', `請填：${miss.join('、')}。`); return; }
+    const m = /^(?:PL-?)?(\d{6})-?([0-9A-Z]{4})$/.exec(raw);
+    if (!m) { out(false, '證號格式不對', '證號應該長得像 PL-261218-AB12：PL、6 位數日期、4 個英數字。'); return; }
+    if (!/^\d{1,3}$/.test(sc) || +sc > 100) { out(false, '成績格式不對', '成績請填 0 到 100 的整數。'); return; }
+    const score = +sc, code = `PL-${m[1]}-${m[2]}`, ymd = date.replace(/-/g, '').slice(2);
+    if (m[1] !== ymd) { out(false, '日期對不上', `證號裡的日期是 20${m[1].slice(0, 2)}-${m[1].slice(2, 4)}-${m[1].slice(4)}，但發照日期填的是 ${esc(date)}。可能是日期被改過，或其中一個打錯。`); return; }
+    if (score < CFG.passScore) { out(false, '成績不到及格', `結業考 ${CFG.passScore} 分才及格，${score} 分不會發駕照。`); return; }
+    const want = licCode(name, sid, date, score);
+    if (loose(want) === loose(code)) out(true, '證號正確', `${esc(name)}（${esc(sid)}）在 ${esc(date)} 以 ${score} 分通過結業考，圖片上的資料跟發照時一致。`);
+    else out(false, '對不上', '姓名、學號、發照日期或成績，至少有一項跟發照時不一樣，圖片可能被改過。先檢查有沒有打錯字；還是對不上的話，請學員當面打開自己手機或電腦上的駕照頁給你看。');
+  };
+}
+
 /* ---------- 路由 ---------- */
 // 換頁：舊頁淡出、新頁淡入（支援 View Transitions 的瀏覽器）；其他瀏覽器只做淡入
 let booted = false;
@@ -740,6 +790,7 @@ function show() {
   if (h.startsWith('c-') && byId[h.slice(2)]) { id = 'chapter'; renderChapter(byId[h.slice(2)]); document.title = byId[h.slice(2)].title + '｜列印駕照'; }
   else if (h === 'exam') { id = 'exam'; renderExam(); document.title = '結業考｜列印駕照'; }
   else if (h === 'license') { id = 'license'; renderLicense(); document.title = '我的駕照｜列印駕照'; }
+  else if (h === 'verify') { id = 'verify'; renderVerify(); document.title = '驗證駕照｜列印駕照'; }
   else { renderHome(); document.title = '列印駕照'; }
   const v = $('#' + id);
   v.hidden = false;
