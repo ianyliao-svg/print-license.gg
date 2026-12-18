@@ -12,6 +12,7 @@ window.COURSE = {
     examPerPart: 15,
     club: '北科工設系學會 器材組',
     machines: 'Phrozen Arco × 3 台'
+    // 每章 YouTube 影片的 len 填影片長度（分:秒，例如 '3:25'）。九支都填好後，首頁會自動算出「預計學習時間」。
   },
 
   parts: [
@@ -24,7 +25,7 @@ window.COURSE = {
         {
           id: 'b1', title: '3D 列印是什麼？',
           sum: '積層製造的概念，FDM、光固化、粉末燒結的差別。',
-          video: { yt: 'cQG75f3OHcI', title: '三分鐘快速了解！三種常見的 3D 列印技術！', lang: '中文' },
+          video: { len: '', yt: 'cQG75f3OHcI', title: '三分鐘快速了解！三種常見的 3D 列印技術！', lang: '中文' },
           more: [{ yt: 'vL-HFYvZ1z4', title: '3D 列印的七大技術原理與優缺點', lang: '中文' }],
           blocks: [
             { t: 'p', x: '3D 列印又叫**積層製造**：機器把材料一層一層往上疊，最後疊出立體的物件。跟 CNC 從一整塊材料「切掉不要的部分」（減法加工）剛好相反。' },
@@ -40,7 +41,7 @@ window.COURSE = {
         {
           id: 'b2', title: 'FDM 印表機怎麼運作',
           sum: '線材從料盤到噴嘴的旅程：擠出機、熱端、熱床、風扇。',
-          video: { yt: '0QW35wBVWeo', title: 'Phrozen ARCO 首款 FDM 新機：3D 列印快速上手＋快速實測', lang: '中文' },
+          video: { len: '', yt: '0QW35wBVWeo', title: 'Phrozen ARCO 首款 FDM 新機：3D 列印快速上手＋快速實測', lang: '中文' },
           blocks: [
             { t: 'steps', x: [
               '**料盤**：1.75 mm 的塑膠線材捲在料盤上，從料架拉出來。',
@@ -60,7 +61,7 @@ window.COURSE = {
         {
           id: 'b3', title: '從模型到 G-code',
           sum: 'STL／3MF、切片軟體和 G-code 各自在做什麼。',
-          video: { yt: 'CrCphGurpVE', title: '入門快速上手教學：切片軟體其實很簡單！', lang: '中文' },
+          video: { len: '', yt: 'CrCphGurpVE', title: '入門快速上手教學：切片軟體其實很簡單！', lang: '中文' },
           blocks: [
             { t: 'steps', x: [
               '在 Rhino、Fusion、SolidWorks 等軟體**建模**。',
@@ -77,7 +78,7 @@ window.COURSE = {
         {
           id: 'b4', title: '切片參數：層高、牆、填充、支撐',
           sum: '最常調的五個參數會怎麼影響時間、強度和外觀。',
-          video: { yt: 'vACryKcaQVg', title: 'OrcaSlicer Supports Explained（OrcaSlicer 官方：支撐入門）', lang: '英文，可開 CC 字幕' },
+          video: { len: '', yt: 'vACryKcaQVg', title: 'OrcaSlicer Supports Explained（OrcaSlicer 官方：支撐入門）', lang: '英文，可開 CC 字幕' },
           blocks: [
             { t: 'cmp', x: [
               ['層高', '每一層的厚度。0.2 mm 是標準；0.12 mm 更細緻但更久；0.28 mm 較快但層紋明顯。'],
@@ -93,7 +94,7 @@ window.COURSE = {
         {
           id: 'b5', title: '線材：PLA、PETG、TPU 與防潮',
           sum: '看懂線材盒的標示，知道怎麼保存線材。',
-          video: { yt: 'F_l-GHjC56s', title: '【打印實驗室】磐采 3D 列印線材比較：PLA vs PETG', lang: '中文' },
+          video: { len: '', yt: 'F_l-GHjC56s', title: '【打印實驗室】磐采 3D 列印線材比較：PLA vs PETG', lang: '中文' },
           more: [{ yt: 'RKaYdvO5t14', title: 'Filament and Water: PLA, PETG, ABS & TPU（線材泡水受潮實驗）', lang: '英文，可開 CC 字幕' }],
           blocks: [
             { t: 'fig', src: 'img/box-label.jpg', cap: '系上 PLA+ 線材盒的標示：列印溫度 190–230°C、熱床溫度 50–60°C、線徑 1.75 ± 0.03 mm、建議烘烤 45°C／4 小時。' },
@@ -114,7 +115,7 @@ window.COURSE = {
         {
           id: 'b6', title: '第一層與平台附著',
           sum: '第一層決定成敗：噴嘴高度、平台清潔、黏不住怎麼辦。',
-          video: { yt: 'q7zML_Ax5h4', title: '列印第一層時調間隙（Z 軸補償）', lang: '中文（示範機型不同，原理相同）' },
+          video: { len: '', yt: 'q7zML_Ax5h4', title: '列印第一層時調間隙（Z 軸補償）', lang: '中文（示範機型不同，原理相同）' },
           more: [{ yt: 'Haed8mEvwx4', title: 'Wrinkling first layer? Breaking lines? Holes? 第一層常見問題', lang: '英文，可開 CC 字幕' }],
           blocks: [
             { t: 'p', x: '第一層沒黏好，後面每一層都會跟著歪，甚至整個脫落。所以開始列印後，**至少要在旁邊看完第一層**。' },
@@ -133,7 +134,7 @@ window.COURSE = {
         {
           id: 'b7', title: '為列印而設計',
           sum: '45° 法則、橋接、公差、壁厚、方向與強度。',
-          video: { yt: 'WhUGn8AIaF8', title: '3D Printing Slopes, Bridges and Overhangs Demonstration（斜面、橋接、懸空示範）', lang: '英文，看畫面就懂' },
+          video: { len: '', yt: 'WhUGn8AIaF8', title: '3D Printing Slopes, Bridges and Overhangs Demonstration（斜面、橋接、懸空示範）', lang: '英文，看畫面就懂' },
           more: [{ yt: 'lYXN0uRKJEA', title: '【3D 列印小教室】橋接拉絲塌陷怎麼辦？', lang: '中文' }],
           blocks: [
             { t: 'cmp', x: [
@@ -150,7 +151,7 @@ window.COURSE = {
         {
           id: 'b8', title: '常見失敗與排除',
           sum: '翹曲、拉絲、炒麵、層移、堵料：看到什麼、該做什麼。',
-          video: { yt: '1e6W1jxy2cc', title: '3D 列印不再翻車！OrcaSlicer 校準救星大公開', lang: '中文' },
+          video: { len: '', yt: '1e6W1jxy2cc', title: '3D 列印不再翻車！OrcaSlicer 校準救星大公開', lang: '中文' },
           more: [{ yt: 'gXcypXY3LWI', title: '3D Print Not Sticking? 9 Ways to Get Perfect Bed Adhesion', lang: '英文，可開 CC 字幕' }],
           blocks: [
             { t: 'cmp', x: [
@@ -210,7 +211,7 @@ window.COURSE = {
           id: 'a2', title: '掛料與進料',
           sum: '線材怎麼走、溫度怎麼設、什麼時候可以推。',
           local: {
-            src: 'media/arco-load.mp4', poster: 'media/arco-load.jpg', start: 0,
+            src: 'media/arco-load.mp4', poster: 'media/arco-load.jpg', start: 0, end: 98,
             title: '廠商教學：放置線材與加熱',
             steps: [
               [0, '線材從料架上方順著往下，插進工具頭頂端的導料管'],
@@ -241,7 +242,7 @@ window.COURSE = {
           id: 'a3', title: '換色：把舊線材擠乾淨',
           sum: '進料時一路擠到顏色完全換掉，再清廢料、降溫。',
           local: {
-            src: 'media/arco-purge-print.mp4', poster: 'media/arco-purge-print.jpg', start: 0,
+            src: 'media/arco-purge-print.mp4', poster: 'media/arco-purge-print.jpg', start: 0, end: 81,
             title: '廠商教學：進料與換色',
             steps: [
               [0, '加熱到 220°C 後按「進料」，擠出機開始咬線'],
@@ -269,7 +270,7 @@ window.COURSE = {
           id: 'a4', title: '退料與緊急切料',
           sum: '正常退料的步驟，和機台出問題時的切料開關。',
           local: {
-            src: 'media/arco-unload.mp4', poster: 'media/arco-unload.jpg', start: 0,
+            src: 'media/arco-unload.mp4', poster: 'media/arco-unload.jpg', start: 0, end: 57,
             title: '廠商教學：退料',
             steps: [
               [0, '工具 → 線材，把噴頭溫度設到 220°C'],
@@ -294,7 +295,7 @@ window.COURSE = {
         {
           id: 'a5', title: '切片：用 PhrozenOrca 準備檔案',
           sum: '選對機型和線材、擺好模型、檢查預覽、匯出到 USB。',
-          video: { yt: '-2TAV_yhSfM', title: 'Phrozen Orca 切片軟體：軟體下載與基礎教學（Phrozen 普羅森官方）', lang: '中文' },
+          video: { len: '', yt: '-2TAV_yhSfM', title: 'Phrozen Orca 切片軟體：軟體下載與基礎教學（Phrozen 普羅森官方）', lang: '中文' },
           blocks: [
             { t: 'p', x: '系上 Arco 使用的切片軟體是 **PhrozenOrca**：Phrozen 以開源的 OrcaSlicer 為基礎做的版本。通過結業考後就能取得安裝檔。' },
             { t: 'steps', x: [
@@ -312,7 +313,7 @@ window.COURSE = {
           id: 'a6', title: '用 USB 開始列印',
           sum: '首頁 → 列印 → USB → 選檔 → 列印，機台會自動調平。',
           local: {
-            src: 'media/arco-purge-print.mp4', poster: 'media/arco-purge-print.jpg', start: 81,
+            src: 'media/arco-purge-print.mp4', poster: 'media/arco-purge-print.jpg', start: 81, end: 138,
             title: '廠商教學：選檔案開始列印',
             steps: [
               [81, '首頁：噴頭溫度、熱床溫度、燈光開關'],

@@ -39,6 +39,39 @@ const doneIn = p => p.chapters.filter(c => st.done[c.id]).length;
 const doneAll = () => CH.filter(c => st.done[c.id]).length;
 const allDone = () => CH.every(c => st.done[c.id]);
 
+// 預計時間（秒）：影片長度＋閱讀（每分鐘約 250 字）＋小測驗（每題 20–60 秒）；結業考每題約 40 秒
+const READ_CPM = 250, Q_SEC = { single: 30, tf: 20, multi: 45, order: 60 }, EXAM_Q_SEC = 40;
+const toSec = s => { const m = /^(\d+):(\d{1,2})$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const blockText = b => b.t === 'cmp' ? b.x.flat().join('') : b.t === 'fig' ? b.cap : b.t === 'figs' ? b.x.map(f => f.cap).join('')
+  : b.t === 'parts' ? PARTS.map(p => p.n + p.d).join('') : [].concat(b.x).join('');
+function chTime(c) {
+  const vid = c.local ? c.local.end - (c.local.start || 0) : c.video ? toSec(c.video.len) : 0;
+  const read = c.blocks.reduce((n, b) => n + blockText(b).replace(/\*\*/g, '').length, 0) / READ_CPM * 60;
+  const quiz = qOf(c.id).reduce((n, q) => n + Q_SEC[q.type], 0);
+  return { vid, read, quiz, all: vid == null ? null : vid + read + quiz };
+}
+const T = Object.fromEntries(CH.map(c => [c.id, chTime(c)]));
+const timeKnown = CH.every(c => T[c.id].all != null);
+const examSec = CFG.examPerPart * 2 * EXAM_Q_SEC;
+const partSec = p => p.chapters.reduce((n, c) => n + T[c.id].all, 0);
+const mins = s => Math.max(1, Math.round(s / 60));
+const hm = s => { const m = Math.round(s / 600) * 10, h = Math.floor(m / 60), r = m % 60; return h ? `${h} 小時${r ? ` ${r} 分` : ''}` : `${m} 分鐘`; };
+
+// 動畫：捲動到才淡入；使用者設定「減少動態效果」時全部關掉
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const io = !reduce && 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+}), { rootMargin: '0px 0px -6% 0px' }) : null;
+if (io) document.documentElement.classList.add('anim');
+const RV = '.road>li, .partHead, .grid>li, .examPromo, .chBody>section, .chBody>nav, .q, .examWrap>:not(.qList), .next section';
+function reveal(root) {
+  if (!io) return;
+  root.querySelectorAll(RV).forEach(el => {
+    el.style.setProperty('--d', ([...el.parentElement.children].indexOf(el) % 4) * 0.07 + 's');
+    el.classList.add('rv'); io.observe(el);
+  });
+}
+
 // 對話框
 function ask(title, text, yes = '確定', no = '取消') {
   return new Promise(res => {
@@ -63,7 +96,7 @@ function renderHome() {
       <ol class="grid">${p.chapters.map((c, i) => `<li><a class="chap ${st.done[c.id] ? 'done' : ''}" href="#c-${c.id}">
         <span class="num">${st.done[c.id] ? '✓' : i + 1}</span>
         <span><h3>${esc(c.title)}</h3><p>${esc(c.sum)}</p>
-        <span class="st">${st.done[c.id] ? '已過關' : (c.local ? '廠商影片＋小測驗' : c.video ? '影片＋小測驗' : '圖文＋小測驗')}</span></span></a></li>`).join('')}</ol></div>`;
+        <span class="st">${st.done[c.id] ? '已過關' : (c.local ? '廠商影片＋小測驗' : c.video ? '影片＋小測驗' : '圖文＋小測驗')}${timeKnown ? ` · 約 ${mins(T[c.id].all)} 分鐘` : ''}</span></span></a></li>`).join('')}</ol></div>`;
   });
   const lis = document.querySelectorAll('#road li');
   C.parts.forEach((p, i) => {
@@ -71,7 +104,14 @@ function renderHome() {
     lis[i].classList.toggle('done', n === t);
     lis[i].querySelector('i').style.width = (n / t * 100) + '%';
     lis[i].querySelector('em').textContent = `完成 ${n} / ${t} 章`;
+    lis[i].querySelector('span').textContent = p.short + (timeKnown ? ` · 約 ${mins(partSec(p))} 分鐘` : '');
   });
+  lis[2].querySelector('span').textContent = `${CFG.examPerPart * 2} 題，${CFG.passScore} 分過關 · 約 ${mins(examSec)} 分鐘`;
+  $('#stats').innerHTML = [
+    timeKnown && ['預計學習時間', '約 ' + hm(C.parts.reduce((n, p) => n + partSec(p), 0) + examSec), '看影片、讀重點、做測驗和結業考'],
+    ['課程內容', `${CH.length} 章`, `${C.parts[0].chapters.length} 章基礎＋${C.parts[1].chapters.length} 章 Arco`],
+    ['結業考', `${CFG.examPerPart * 2} 題`, `${CFG.passScore} 分及格，可以重考`]
+  ].filter(Boolean).map(([k, v, x]) => `<div><span>${k}</span><b>${v}</b><small>${x}</small></div>`).join('');
   lis[2].classList.toggle('done', !!st.pass);
   lis[2].querySelector('i').style.width = st.pass ? '100%' : '0';
   lis[2].querySelector('em').textContent = st.pass ? `已通過，${st.pass.score} 分` : allDone() ? '已開放，可以考試了' : '兩部分都過關後開放';
@@ -210,7 +250,8 @@ function renderChapter(c) {
   const done = !!st.done[c.id];
   v.innerHTML = `<section class="chHead"><div class="wrap">
       <div class="crumb"><a href="#home">學習地圖</a> · ${esc(c.part.short)} · 第 ${c.idx + 1} 章</div>
-      <h1>${esc(c.title)}</h1><p>${esc(c.sum)}</p></div></section>
+      <h1>${esc(c.title)}</h1><p>${esc(c.sum)}</p>
+      ${T[c.id].all != null ? `<p class="chTime">預計約 ${mins(T[c.id].all)} 分鐘：${T[c.id].vid ? `影片 ${mins(T[c.id].vid)} 分、` : ''}閱讀 ${mins(T[c.id].read)} 分、小測驗 ${mins(T[c.id].quiz)} 分</p>` : ''}</div></section>
     <div class="chBody">
       ${videoHTML(c)}
       <section><h2>重點整理</h2><div class="blocks">${c.blocks.map(blockHTML).join('')}</div></section>
@@ -304,7 +345,7 @@ function renderExam() {
   if (!exam) newExam();
   const p = st.profile;
   v.innerHTML = head + `<div class="examWrap">
-      <div class="rules"><div><b>30 題</b><span>基礎 ${CFG.examPerPart}＋Arco ${CFG.examPerPart}</span></div><div><b>${CFG.passScore} 分</b><span>及格（答對 ${Math.ceil(30 * CFG.passScore / 100)} 題）</span></div><div><b>不限時</b><span>可以回去翻教材</span></div><div><b>可重考</b><span>每次題目不同</span></div></div>
+      <div class="rules"><div><b>30 題</b><span>基礎 ${CFG.examPerPart}＋Arco ${CFG.examPerPart}</span></div><div><b>${CFG.passScore} 分</b><span>及格（答對 ${Math.ceil(30 * CFG.passScore / 100)} 題）</span></div><div><b>不限時</b><span>大約 ${mins(examSec)} 分鐘，可以回去翻教材</span></div><div><b>可重考</b><span>每次題目不同</span></div></div>
       <h2>填寫資料</h2><p class="small">會印在你的列印駕照上，器材長加你進群組時會核對。</p>
       <div class="form">
         <label for="fName">姓名<input id="fName" autocomplete="name" value="${esc(p.name || '')}" required></label>
@@ -349,7 +390,8 @@ async function submitExam() {
       <div class="split"><div><span class="small">3D 列印基礎</span><br><b>${r1} / ${t1}</b></div><div><span class="small">Arco 機台操作</span><br><b>${r2} / ${t2}</b></div></div>
       <h2>建議複習</h2><ul class="todo">${wrongCh.map(c => `<li><a href="#c-${c.id}">${esc(c.part.short)} 第 ${c.idx + 1} 章：${esc(c.title)}</a></li>`).join('')}</ul>
       <div class="row"><button class="btn" id="retry" type="button">重新考試</button><a class="btn ghost" href="#home">回學習地圖</a></div></div>`;
-  $('#retry').onclick = () => { newExam(); renderExam(); scrollTo(0, 0); };
+  $('#retry').onclick = () => { newExam(); renderExam(); reveal($('#exam')); scrollTo(0, 0); };
+  reveal($('#exam'));
   scrollTo(0, 0);
 }
 
@@ -403,7 +445,14 @@ function renderLicense() {
 }
 
 /* ---------- 路由 ---------- */
+// 換頁：舊頁淡出、新頁淡入（支援 View Transitions 的瀏覽器）；其他瀏覽器只做淡入
+let booted = false;
 function route() {
+  if (booted && !reduce && document.startViewTransition) document.startViewTransition(show);
+  else show();
+  booted = true;
+}
+function show() {
   const h = location.hash.slice(1) || 'home';
   document.querySelectorAll('main.view').forEach(m => { m.hidden = true; });
   let id = 'home';
@@ -411,7 +460,10 @@ function route() {
   else if (h === 'exam') { id = 'exam'; renderExam(); document.title = '結業考｜列印駕照'; }
   else if (h === 'license') { id = 'license'; renderLicense(); document.title = '我的駕照｜列印駕照'; }
   else { renderHome(); document.title = '列印駕照'; }
-  $('#' + id).hidden = false;
+  const v = $('#' + id);
+  v.hidden = false;
+  if (booted && !reduce && !document.startViewTransition) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  reveal(v);
   renderChrome();
   scrollTo(0, 0);
 }
