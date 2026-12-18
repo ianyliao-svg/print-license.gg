@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>列印駕照</title>
-<meta name="claude:search" content="北科工設系學會的 3D 列印線上課程：先看影片學 FDM 3D 列印基礎，再學 Phrozen Arco 機台的進料、換色、退料與 USB 列印。每章有小測驗，兩部分都過關後參加結業考，考到 80 分就拿到「列印駕照」，可以加入器材組 LINE 群組並取得切片軟體。冰白底、藍紫色和全息炫彩漸層的科技感教材網站，首頁有一台正在列印藍紫漸層花瓶的 3D 印表機插畫，內頁附機台照片與廠商教學影片。">
+<meta name="claude:search" content="北科工設系學會的 3D 列印線上課程：先看影片學 FDM 3D 列印基礎，再學 Phrozen Arco 機台的進料、換色、退料與 USB 列印。每章有小測驗，兩部分都過關後參加結業考，考到 80 分就拿到「列印駕照」，可以加入器材組 LINE 群組並取得切片軟體。冰白底、藍紫色和全息炫彩漸層的科技感教材網站，首頁有一台正在列印藍紫漸層花瓶的 3D 印表機插畫，內頁附機台照片與廠商教學影片。另有互動實驗室：可以點零件、試印花瓶的印表機、拉桿調切片參數的參數實驗室、找出列印失敗原因的列印醫生，以及等級、徽章和闖關地圖；右上角的介面設定可以開關動畫、3D 傾斜、彩帶和音效。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lab.css">
+<script src="fx.js"></script>
 </head>
 <body>
 <header class="top">
@@ -19,6 +21,7 @@
   <nav>
     <a href="#home">學習地圖</a>
     <a href="#exam">結業考</a>
+    <a href="#lab">實驗室</a>
     <a href="booking/">預約<span class="navLong">機台</span></a>
     <span class="pill" id="navProg">0 / 17</span>
   </nav>
@@ -35,7 +38,7 @@
         <a class="btn" id="startBtn" href="#c-b1">開始學習</a>
         <a class="btn ghost" href="#exam">看結業考規則</a>
       </div>
-      <p class="heroBook">已經有駕照了？<a href="booking/">去預約機台 →</a></p>
+      <p class="heroBook"><span>想先動手玩？<a href="#lab">互動實驗室 →</a></span><span>已經有駕照了？<a href="booking/">去預約機台 →</a></span></p>
       <div class="card" id="heroCard" aria-live="polite">
         <div class="cardTop"><b>列印駕照</b><span>Phrozen Arco</span></div>
         <div class="cardBody">
@@ -49,7 +52,7 @@
       </div>
     </div>
     <figure class="heroPic">
-      <img src="img/hero-printer.svg" alt="3D 印表機插畫：黑色機架的 FDM 印表機正在列印藍紫漸層的花瓶" width="640" height="632">
+      <img src="img/hero-printer.svg" data-fx-still alt="3D 印表機插畫：黑色機架的 FDM 印表機正在列印藍紫漸層的花瓶" width="640" height="632">
     </figure>
   </section>
 
@@ -96,6 +99,7 @@
 <main id="license" class="view" hidden></main>
 <main id="verify" class="view" hidden></main>
 <main id="staff" class="view" hidden></main>
+<main id="lab" class="view" hidden></main>
 
 <footer class="foot">
   <div class="wrap">
@@ -119,6 +123,7 @@
 
 <script src="booking/config.js"></script>
 <script src="course.js"></script>
+<script src="lab.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

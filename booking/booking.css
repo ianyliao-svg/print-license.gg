@@ -203,3 +203,14 @@
   .ptsNum{text-align:left}.pips{justify-content:flex-start}
   .bForm fieldset{padding:14px 14px 16px}
 }
+
+/* 互動：時間表的「＋ 預約」、列印中的小印表機（介面設定可以關動畫） */
+.tlTrack{cursor:copy}
+.tlRow.down .tlTrack{cursor:not-allowed}
+.tlGhost{position:absolute;top:8px;bottom:8px;border:2px dashed #4f74ff;border-radius:8px;background:#4f74ff14;pointer-events:none;z-index:1}
+.tlGhost::after{content:attr(data-t);position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:700;color:#fff;background:#0a1224;border-radius:6px;padding:2px 8px;box-shadow:0 6px 14px -6px #0a1224aa;z-index:3}
+.miniP{flex:none;margin-left:auto;display:block}
+.mpHead{animation:mpHead 1.6s ease-in-out infinite}
+.mpGlow{animation:glowPulse 1s ease-in-out infinite alternate}
+@keyframes mpHead{0%,100%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
+@keyframes glowPulse{from{opacity:.35}to{opacity:1}}

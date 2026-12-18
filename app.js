@@ -57,15 +57,16 @@ const partSec = p => p.chapters.reduce((n, c) => n + T[c.id].all, 0);
 const mins = s => Math.max(1, Math.round(s / 60));
 const hm = s => { const m = Math.round(s / 600) * 10, h = Math.floor(m / 60), r = m % 60; return h ? `${h} 小時${r ? ` ${r} 分` : ''}` : `${m} 分鐘`; };
 
-// 動畫：捲動到才淡入；使用者設定「減少動態效果」時全部關掉
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const io = !reduce && 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+// 動畫：捲動到才淡入。「介面設定」把動畫關掉、或系統設定了「減少動態效果」時全部關掉（fx.js）
+const OS_STILL = matchMedia('(prefers-reduced-motion: reduce)');
+const still = () => window.FX ? !FX.on('motion') : OS_STILL.matches;
+const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
   if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
 }), { rootMargin: '0px 0px -6% 0px' }) : null;
 if (io) document.documentElement.classList.add('anim');
 const RV = '.road>li, .partHead, .grid>li, .examPromo, .bookText, .bookFacts>li, .chBody>section, .chBody>nav, .q, .examWrap>:not(.qList):not(#vOut), .next section';
 function reveal(root) {
-  if (!io) return;
+  if (!io || still()) return;
   root.querySelectorAll(RV).forEach(el => {
     el.style.setProperty('--d', ([...el.parentElement.children].indexOf(el) % 4) * 0.07 + 's');
     el.classList.add('rv'); io.observe(el);
@@ -328,7 +329,7 @@ function mountQuiz(list, quiz, scope, onChange) {
       const nu = moveTo(qEl, from, to);
       // 放開後，從手指的位置滑進新位置
       const d = before - nu.getBoundingClientRect().top;
-      if (!reduce && Math.abs(d) > 1) nu.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      if (!still() && Math.abs(d) > 1) nu.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.7,.2,1)' });
     };
     li.addEventListener('pointermove', move); li.addEventListener('pointerup', end); li.addEventListener('pointercancel', end);
   };
@@ -344,6 +345,53 @@ function mountQuiz(list, quiz, scope, onChange) {
   return draw;
 }
 
+// 章節裡通往互動實驗室的入口
+const LAB_OF = {
+  b4: ['params', '參數實驗室', '拉桿調層高、牆數、填充和溫度，馬上看到列印時間、強度和外觀怎麼變。'],
+  b8: ['doctor', '列印醫生', '看失敗的成品：找出哪裡出錯、叫什麼、該怎麼處理。'],
+  a1: ['printer', '可以玩的印表機', '點機台上的零件看名稱，再按下列印，看花瓶一層一層長出來。']
+};
+function labLink(id) {
+  const l = LAB_OF[id]; if (!l) return '';
+  return `<a class="labLink" href="#lab-${l[0]}"><span class="labLinkTag">動手玩</span><span><b>${l[1]}</b><small>${l[2]}</small></span><span class="labLinkGo" aria-hidden="true">→</span></a>`;
+}
+
+// 交卷後逐題揭曉：一題一題翻開答案，連續答對累積連擊（介面設定的「測驗逐題揭曉」可以關）
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function revealSeq(list, items) {
+  let combo = 0, best = 0;
+  const fx = window.FX || null;
+  if (!fx || !fx.on('combo')) {
+    items.forEach(it => { combo = isRight(it) ? combo + 1 : 0; best = Math.max(best, combo); });
+    return best;
+  }
+  const lis = [...list.querySelectorAll('.q')];
+  list.classList.add('seq');
+  const hud = document.createElement('div');
+  hud.className = 'comboHud';
+  hud.innerHTML = '<span class="cNo"></span><span class="cHit" aria-hidden="true"></span><button type="button">全部顯示</button>';
+  document.body.appendChild(hud);
+  let skip = false;
+  hud.querySelector('button').onclick = () => { skip = true; };
+  for (let i = 0; i < lis.length; i++) {
+    const li = lis[i], ok = isRight(items[i]);
+    if (!skip) { li.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' }); await sleep(still() ? 150 : 420); }
+    li.classList.add('shown', ok ? 'hit' : 'miss');
+    combo = ok ? combo + 1 : 0; best = Math.max(best, combo);
+    if (skip) continue;
+    hud.querySelector('.cNo').textContent = `第 ${i + 1} / ${lis.length} 題`;
+    const h = hud.querySelector('.cHit');
+    h.className = 'cHit ' + (ok ? 'ok' : 'no') + (combo >= 3 ? ' hot' : '');
+    h.textContent = ok ? (combo >= 2 ? `連擊 ×${combo}` : '答對') : '答錯';
+    h.style.animation = 'none'; void h.offsetWidth; h.style.animation = '';
+    fx.play(ok ? (combo >= 2 ? 'combo' : 'right') : 'wrong', combo);
+    await sleep(still() ? 250 : 380);
+  }
+  list.classList.remove('seq');
+  hud.remove();
+  return best;
+}
+
 let cleanup = null;
 function renderChapter(c) {
   const v = $('#chapter');
@@ -355,7 +403,7 @@ function renderChapter(c) {
       ${T[c.id].all != null ? `<p class="chTime">預計約 ${mins(T[c.id].all)} 分鐘：${T[c.id].vid ? `影片 ${mins(T[c.id].vid)} 分、` : ''}閱讀 ${mins(T[c.id].read)} 分、小測驗 ${mins(T[c.id].quiz)} 分</p>` : ''}</div></section>
     <div class="chBody">
       ${videoHTML(c)}
-      <section><h2>重點整理</h2><div class="blocks">${c.blocks.map(blockHTML).join('')}</div></section>
+      <section><h2>重點整理</h2><div class="blocks">${c.blocks.map(blockHTML).join('')}</div>${labLink(c.id)}</section>
       <section class="quiz" id="quizSec"><h2>小測驗</h2>
         <p>${done ? '你已經過關了，想複習可以再做一次。' : '共 ' + qOf(c.id).length + ' 題，<b>全部答對才算過關</b>。答錯會看到解析，可以馬上重做。'}</p>
         <ol class="qList" id="qList"></ol>
@@ -398,25 +446,37 @@ function renderChapter(c) {
   const list = $('#qList'), msg = $('#qMsg'), btn = $('#qSubmit');
   let quiz;
   const fresh = () => { quiz = { items: shuffle(qOf(c.id)).map(q => makeItem(q)), locked: false, reveal: true }; return mountQuiz(list, quiz, 'cq'); };
-  let draw = fresh();
+  let draw = fresh(), busy = false;
   btn.onclick = async () => {
+    if (busy) return;
     if (quiz.locked) { draw = fresh(); quiz.locked = false; btn.textContent = '交卷'; msg.textContent = ''; msg.className = 'quizMsg'; $('#quizSec').scrollIntoView(); return; }
     const miss = quiz.items.filter(it => !answered(it)).length;
     if (miss && !(await ask('還有題目沒作答', `還有 ${miss} 題沒選答案，確定要交卷嗎？`, '交卷', '回去作答'))) return;
     quiz.locked = true; draw();
     const right = quiz.items.filter(isRight).length, total = quiz.items.length;
+    st.qtries = st.qtries || {};
+    const tryNo = st.qtries[c.id] = (st.qtries[c.id] || 0) + 1;
+    save();
+    busy = true; btn.disabled = true;
+    const best = await revealSeq(list, quiz.items);
+    busy = false; btn.disabled = false;
+    if (!list.isConnected) return;
+    const first = right === total && !st.done[c.id];
     if (right === total) {
-      const first = !st.done[c.id];
       st.done[c.id] = true; save(); renderChrome();
       msg.className = 'quizMsg pass';
       msg.textContent = first ? `全部答對，第 ${c.idx + 1} 章過關！` : '全部答對！';
       btn.textContent = '再練習一次';
+      window.FX && FX.play('pass');
+      if (first) confetti(110);
       if (first && allDone()) ask('兩部分都過關了', '所有章節的小測驗都完成了，可以參加結業考。', '前往結業考', '先留在這裡').then(y => { if (y) location.hash = 'exam'; });
     } else {
       msg.className = 'quizMsg';
       msg.textContent = `答對 ${right} / ${total} 題。全部答對才算過關，看完解析再試一次。`;
       btn.textContent = '重新作答';
     }
+    $('.quizFoot').scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' });
+    window.LAB && LAB.event('quiz', { id: c.id, pass: right === total, first, perfect: first && tryNo === 1, combo: best });
   };
 }
 
@@ -486,6 +546,7 @@ async function submitExam() {
     rec.code = st.pass.code;
     queue('exam', rec);
     save(); exam = null; renderChrome();
+    window.LAB && LAB.event('pass');
     location.hash = 'license';
     return;
   }
@@ -516,43 +577,10 @@ function loadQR(i = 0) {
   }).then(() => window.qrcode ? 0 : Promise.reject()).catch(() => loadQR(i + 1));
 }
 
-// 慶祝動畫：彩帶從畫面左下、右下兩側噴出
-function confetti(n = 160) {
-  if (reduce) return;
-  document.querySelectorAll('.confetti').forEach(c => c.remove());
-  const c = document.createElement('canvas'), x = c.getContext('2d');
-  if (!x) return;
-  c.className = 'confetti'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c);
-  const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, R = Math.random, g = .3;
-  c.width = W * dpr; c.height = H * dpr;
-  const cols = ['#28d7ff', '#4f74ff', '#9b5cff', '#ff6fcf', '#5ef2d0', '#0a1224', '#b9c8ff'];
-  const P = Array.from({ length: n }, (_, i) => {
-    const s = i % 2 ? -1 : 1, vy = Math.sqrt(2 * g * H * (.45 + R() * .4)) * 1.1;
-    return {
-      x: s > 0 ? -10 : W + 10, y: H * (.7 + R() * .2), vx: s * W * (.18 + R() * .42) / (vy / g) * 1.3, vy: -vy,
-      w: 7 + R() * 7, h: 9 + R() * 9, r: R() * 6.3, vr: (R() - .5) * .3, t: R() * 6.3, c: cols[i % cols.length], round: R() < .25
-    };
-  });
-  const t0 = performance.now(); let last = t0;
-  (function f(now) {
-    const dt = Math.min(2.5, (now - last) / 16.7), age = now - t0; last = now;
-    x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
-    x.globalAlpha = age > 4600 ? Math.max(0, 1 - (age - 4600) / 900) : 1;
-    let alive = 0;
-    for (const p of P) {
-      p.vx *= Math.pow(.985, dt); p.vy = Math.min(p.vy + g * dt, 2.6 + p.w * .12);
-      p.t += .1 * dt; p.x += (p.vx + (p.vy > 0 ? Math.sin(p.t) * .9 : 0)) * dt; p.y += p.vy * dt; p.r += p.vr * dt;
-      if (p.y > H + 20) continue;
-      alive++;
-      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, Math.cos(p.t * 1.7)); x.fillStyle = p.c;
-      if (p.round) { x.beginPath(); x.arc(0, 0, p.w / 2, 0, 6.3); x.fill(); } else x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      x.restore();
-    }
-    if (alive && age < 5500 && c.isConnected) requestAnimationFrame(f); else c.remove();
-  })(t0);
-}
+// 慶祝彩帶（fx.js；介面設定可以關掉）
+const confetti = n => window.FX && FX.confetti(n);
 function countUp(el, to, ms = 1300) {
-  if (reduce || !el) { if (el) el.textContent = to; return; }
+  if (still() || !el) { if (el) el.textContent = to; return; }
   const t0 = performance.now();
   const f = now => {
     const k = Math.min(1, (now - t0) / ms);
@@ -563,8 +591,9 @@ function countUp(el, to, ms = 1300) {
 }
 // 桌機滑鼠移到駕照上會跟著傾斜、反光
 function tilt(card) {
-  if (reduce || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
   card.onpointermove = e => {
+    if (window.FX ? !FX.on('tilt') : still()) return card.onpointerleave();
     const r = card.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
     card.style.setProperty('--ry', ((px - .5) * 14).toFixed(2) + 'deg');
     card.style.setProperty('--rx', ((.5 - py) * 10).toFixed(2) + 'deg');
@@ -765,8 +794,8 @@ function renderLicense() {
   }).catch(() => { const box = $('#qr'); if (box) box.remove(); });
 
   // 慶祝：分數往上跳、彩帶、駕照跟著滑鼠傾斜
-  setTimeout(() => countUp($('#medalNum'), P.score), reduce ? 0 : 450);
-  if (!reduce) setTimeout(() => { if ($('#medal')?.isConnected && location.hash === '#license') confetti(); }, 350);
+  setTimeout(() => countUp($('#medalNum'), P.score), still() ? 0 : 450);
+  if (!still()) setTimeout(() => { if ($('#medal')?.isConnected && location.hash === '#license') { confetti(); window.FX && FX.play('pass'); } }, 350);
   $('#medal').onclick = () => confetti(120);
   tilt($('#idCard'));
 
@@ -821,7 +850,7 @@ function renderVerify() {
     </div>`;
   const out = (ok, title, body) => {
     $('#vOut').innerHTML = `<div class="vRes ${ok ? 'ok' : 'bad'}" role="status"><b class="vIcon" aria-hidden="true">${ok ? '✓' : '✕'}</b><div><h3>${title}</h3><p>${body}</p></div></div>`;
-    $('#vOut').scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    $('#vOut').scrollIntoView({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
   };
   // 0／O、1／I／L 看起來很像，比對時當成同一個字
   const loose = s => s.replace(/O/g, '0').replace(/[IL]/g, '1');
@@ -957,13 +986,14 @@ async function renderStaff(force) {
 // 換頁：舊頁淡出、新頁淡入（支援 View Transitions 的瀏覽器）；其他瀏覽器只做淡入
 let booted = false;
 function route() {
-  if (booted && !reduce && document.startViewTransition) document.startViewTransition(show);
+  if (booted && !still() && document.startViewTransition) document.startViewTransition(show);
   else show();
   booted = true;
 }
 function show() {
   const h = location.hash.slice(1) || 'home';
   document.querySelectorAll('main.view').forEach(m => { m.hidden = true; });
+  window.LAB && LAB.leave();
   document.querySelectorAll('.confetti').forEach(c => c.remove());
   let id = 'home';
   if (h.startsWith('c-') && byId[h.slice(2)]) { id = 'chapter'; renderChapter(byId[h.slice(2)]); document.title = byId[h.slice(2)].title + '｜列印駕照'; }
@@ -971,18 +1001,21 @@ function show() {
   else if (h === 'license') { id = 'license'; renderLicense(); document.title = '我的駕照｜列印駕照'; }
   else if (h === 'verify') { id = 'verify'; renderVerify(); document.title = '驗證駕照｜列印駕照'; }
   else if (h === 'staff') { id = 'staff'; renderStaff(); document.title = '駕照管理｜列印駕照'; }
+  else if ((h === 'lab' || h.startsWith('lab-')) && window.LAB) { id = 'lab'; document.title = LAB.render(h, $('#lab')) + '｜列印駕照'; }
   else { renderHome(); document.title = '列印駕照'; }
   const v = $('#' + id);
   v.hidden = false;
-  if (booted && !reduce && !document.startViewTransition) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  if (booted && !still() && !document.startViewTransition) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
   reveal(v);
   renderChrome();
   scrollTo(0, 0);
 }
 
 $('#resetBtn').addEventListener('click', async () => {
-  if (await ask('清除學習進度？', '這台裝置上的章節進度、填寫的資料和駕照紀錄都會刪除。', '清除', '取消')) {
-    st = blank(); save(); exam = null; route();
+  if (await ask('清除學習進度？', '這台裝置上的章節進度、填寫的資料、駕照紀錄和實驗室的徽章都會刪除。', '清除', '取消')) {
+    st = blank(); save(); exam = null;
+    window.LAB && LAB.reset();
+    route();
   }
 });
 

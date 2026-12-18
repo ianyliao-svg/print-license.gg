@@ -4,7 +4,9 @@ const DEMO = !CFG.api;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 動畫：介面設定（../fx.js）或系統的「減少動態效果」可以關掉
+const still = () => window.FX ? !FX.on('motion') : matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fx = (m, ...a) => window.FX && FX[m] ? FX[m](...a) : undefined;
 const WEEK = '日一二三四五六';
 const ME_KEY = 'printBooking.me', PW_KEY = 'printBooking.pw', DEMO_KEY = 'printBooking.demo.v1', SHOT_KEY = 'printBooking.demoShot.';
 
@@ -136,6 +138,15 @@ function machineNow(m, now) {
     next: bs.filter(b => b.status === 'booked' && b.start > now).sort((a, b) => a.start - b.start)[0]
   };
 }
+// 列印中的機台卡片上放一台小印表機：噴頭來回跑，作品高度跟著進度長高
+function miniPrinter(id, pct) {
+  const h = 3 + pct / 100 * 22, top = 40 - h;
+  return `<svg class="miniP" viewBox="0 0 56 48" width="56" height="48" aria-hidden="true"><defs><linearGradient id="mpG${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#28d7ff"/><stop offset=".5" stop-color="#4f74ff"/><stop offset="1" stop-color="#b04cff"/></linearGradient></defs>
+    <rect x="4" y="2" width="4" height="38" fill="#171b26"/><rect x="48" y="2" width="4" height="38" fill="#171b26"/><rect x="4" y="2" width="48" height="4" fill="#171b26"/>
+    <rect x="20" y="${top.toFixed(1)}" width="16" height="${h.toFixed(1)}" rx="2" fill="url(#mpG${id})"/>
+    <g transform="translate(0 ${(top - 13).toFixed(1)})"><rect x="8" y="3" width="40" height="3" fill="#3a4c86"/><g class="mpHead"><rect x="22" y="0" width="12" height="10" rx="2" fill="#12151e"/><path d="M26.5 10h3l-1 2.5h-1z" fill="#b9c4d6"/><circle class="mpGlow" cx="28" cy="13" r="2.6" fill="#ff6fcf"/></g></g>
+    <rect x="0" y="40" width="56" height="7" rx="2" fill="#171b26"/></svg>`;
+}
 function mcard(m, now) {
   const { cur, wait, next } = machineNow(m, now);
   let cls = 'free', st = '空閒', body;
@@ -147,7 +158,8 @@ function mcard(m, now) {
       <div class="bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
   } else if (wait) { cls = 'wait'; st = '等待開始'; body = `<p class="who">${who(wait)}</p><p>預約 ${L.clock(wait.start)} 開始，等他按「開始列印」。</p>`; }
   else body = `<p class="who">現在可以用</p><p>${next ? `下一筆：${dayWord(next.start)} ${L.clock(next.start)}` : '7 天內沒有預約'}</p>`;
-  return `<li class="mcard ${cls}"><div class="mtop"><h3>${m.name}</h3><span class="st">${st}</span></div>${body}</li>`;
+  const pic = cls === 'busy' ? miniPrinter(m.id, Math.min(100, Math.max(2, (now - (cur.startedAt || cur.start)) / (cur.end - (cur.startedAt || cur.start)) * 100))) : '';
+  return `<li class="mcard ${cls}"><div class="mtop"><h3>${m.name}</h3>${pic}<span class="st">${st}</span></div>${body}</li>`;
 }
 function offReason(d) {
   const p = L.parts(d);
@@ -195,7 +207,7 @@ function renderBoard() {
         ${S.machines.map(m => `<div class="tlRow${m.down ? ' down' : ''}"><span class="tlName">${m.name}${m.down ? '<em>維修中</em>' : ''}</span>
           <div class="tlTrack">${dayBs.filter(b => b.machine === m.id).map(bar).join('')}${nowLine}</div></div>`).join('')}
       </div></div>
-      <p class="small tlHint">往左右滑可以看整天；點色塊看詳細資料。灰色是已完成，深藍是列印中，淺藍是已預約，紅色是超時。</p>`}
+      <p class="small tlHint">點空白的地方，可以直接預約那個時間；點色塊看詳細資料。往左右滑可以看整天。灰色是已完成，深藍是列印中，淺藍是已預約，紅色是超時。</p>`}
       <h3 class="dayTitle">${dayWord(d)}的預約</h3>
       ${dayBs.length ? `<ul class="blist">${dayBs.map(b => `<li data-id="${b.id}">
           <span class="bTime">${range(b)}</span>
@@ -207,8 +219,38 @@ function renderBoard() {
   const w = $('#tlWrap');
   if (w && d === today) w.scrollLeft = Math.max(0, (now - d) / L.DAY * w.scrollWidth - w.clientWidth * .3);
 }
+// 時間表：滑鼠移到空白處會出現「＋ 預約」，點下去就帶著那個時間去填預約表
+let pendingPick = null;
+const SLOT = () => R.slot * MIN;
+function slotAt(track, x) {
+  const r = track.getBoundingClientRect(), k = Math.min(.9999, Math.max(0, (x - r.left) / r.width));
+  return selDay + Math.floor(k * L.DAY / SLOT()) * SLOT();
+}
+const dropGhosts = keep => $$('.tlGhost').forEach(g => { if (g.parentElement !== keep) g.remove(); });
+$('#board').addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  const track = e.target.closest('.tlTrack');
+  dropGhosts(track);
+  if (!track) return;
+  let g = $('.tlGhost', track);
+  const t = slotAt(track, e.clientX);
+  if (e.target.closest('.tlBar') || track.closest('.tlRow.down') || t + SLOT() <= Date.now()) { if (g) g.remove(); return; }
+  if (!g) { g = document.createElement('span'); g.className = 'tlGhost'; g.setAttribute('aria-hidden', 'true'); track.appendChild(g); }
+  g.style.left = (t - selDay) / L.DAY * 100 + '%'; g.style.width = SLOT() / L.DAY * 100 + '%';
+  g.dataset.t = '＋ ' + L.clock(t) + ' 預約';
+});
+$('#board').addEventListener('pointerleave', () => dropGhosts(null));
 $('#board').addEventListener('click', e => {
-  const day = e.target.closest('[data-day]'), shot = e.target.closest('[data-shot]'), bar = e.target.closest('.tlBar');
+  const day = e.target.closest('[data-day]'), shot = e.target.closest('[data-shot]'), bar = e.target.closest('.tlBar'), track = e.target.closest('.tlTrack');
+  if (track && !bar) {
+    if (track.closest('.tlRow.down')) return toast('這台在維修中，系統會自動分配其他有空的機台。');
+    const t = slotAt(track, e.clientX);
+    if (t + SLOT() <= Date.now()) return toast('這個時間已經過了，選晚一點的時間。', true);
+    pendingPick = Math.max(t, L.floorSlot(Date.now()));
+    fx('play', 'tap');
+    location.hash = 'book';
+    return;
+  }
   if (day) { selDay = +day.dataset.day; renderBoard(); }
   else if (shot) showShot(shot.dataset.shot);
   else if (bar) {
@@ -273,7 +315,9 @@ function renderBook() {
     f.addEventListener('click', e => { const c = e.target.closest('[data-alt]'); if (c) { pickTime(+c.dataset.alt); summary(); } });
     f.addEventListener('submit', e => { e.preventDefault(); submitBook(); });
   }
-  fillDays(); fillTimes(); summary();
+  fillDays(); fillTimes();
+  if (pendingPick) { pickTime(pendingPick); pendingPick = null; }
+  summary();
 }
 // 填完學號就先查有沒有列印駕照（示範模式不檢查）
 let licSeq = 0;
@@ -378,6 +422,7 @@ async function submitBook() {
       <p>時間到了在「我的預約」按<b>開始列印</b>。教室記得到系辦借，線材自備拓竹官方線材。</p>
       <div class="row center"><a class="btn" href="#me">看我的預約</a><button class="btn ghost" type="button" id="bAgain">再預約一筆</button></div></div>`;
     $('#bAgain').onclick = () => { done.hidden = true; $('#bForm').hidden = false; resetBookForm(); };
+    fx('play', 'book'); fx('confetti', 130);
     shotData = '';
     await refresh(true);
   } catch (e) {
@@ -450,6 +495,7 @@ async function meAction(e) {
   busyBtn(btn, true);
   try {
     const r = await api(act, data);
+    fx('play', act === 'cancel' ? 'tap' : act === 'start' ? 'print' : 'right');
     toast({ start: r.moved ? `已開始列印。原本的機台沒空，幫你換成 ${R.names[r.booking.machine]}。` : '已開始列印，記得看完第一層再離開。', done: '已完成，謝謝你把機台整理好。', extend: '已延長到 ' + L.clock(r.booking.end) + '。', cancel: '已取消預約。' }[act]);
     await Promise.all([loadMe(), refresh(true)]);
   } catch (err) { toast(err.message, true); busyBtn(btn, false); }
@@ -607,7 +653,7 @@ function route() {
   document.title = { board: '預約狀況', book: '我要預約', me: '我的預約', rules: '預約規則', admin: '預約管理' }[id] + '｜列印預約';
   render();
   const v = $('#' + id);
-  if (!reduce) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  if (!still()) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
   scrollTo(0, 0);
 }
 async function refresh(quiet) {

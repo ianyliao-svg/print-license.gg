@@ -119,7 +119,7 @@ button{font:inherit;color:inherit}
 .examBand .btn{background:#fff;color:var(--acc);border-color:#fff;box-shadow:0 0 0 1px #ffffff40,0 10px 30px -8px #28d7ff99}
 .examPromo{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
 .examPromo p{color:#d6def0;max-width:62ch;margin:0}
-.heroBook{margin:14px 0 0;font-size:15px;color:var(--muted)}
+.heroBook{margin:14px 0 0;font-size:15px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 20px}
 .heroBook a{color:var(--acc);font-weight:700;text-decoration:none}.heroBook a:hover{text-decoration:underline}
 .bookBand{background:radial-gradient(520px 300px at 90% 10%,#c9a6ff33,#0000 70%),radial-gradient(480px 280px at 0% 100%,#8fdcff33,#0000 70%),var(--band)}
 .bookPromo{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
@@ -447,3 +447,42 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
   ::view-transition-old(root),::view-transition-new(root){animation:none!important}
   .anim .rv{opacity:1;transform:none}
 }
+
+/* ---------- 介面設定（fx.js）：設定按鈕、面板、開關 ---------- */
+.fxBtn{display:inline-grid;place-items:center;width:44px;height:44px;margin-left:6px;padding:0;border:1px solid #0000;border-radius:12px;background:linear-gradient(#fff,#fff) padding-box,var(--holo) border-box;color:var(--ink);cursor:pointer;flex:none}
+.fxBtn:hover,.fxBtn.on{background:linear-gradient(#eef1ff,#eef1ff) padding-box,var(--holo) border-box;color:var(--acc)}
+.fxPanel{position:fixed;top:70px;right:var(--gut);z-index:45;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 86px);overflow:auto;border:1px solid #0000;background:linear-gradient(#fffffff5,#fffffff5) padding-box,var(--holo) border-box;backdrop-filter:blur(16px) saturate(1.4);border-radius:18px;padding:16px 18px 14px;box-shadow:0 30px 60px -24px #0a122466;animation:drop .2s var(--ease)}
+.fxHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fxHead h2{font-size:20px;margin:0}
+.fxClose{border:0;background:none;width:40px;height:40px;border-radius:10px;cursor:pointer;font-size:17px;color:var(--muted)}
+.fxClose:hover{background:var(--band);color:var(--ink)}
+.fxLead{font-size:14px;color:var(--muted);margin:4px 0 8px}
+.fxOs{font-size:14px;margin:0 0 8px;color:#6b4a00;background:#fff4d6;padding:8px 10px;border-radius:8px}
+.fxRow{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:11px 2px;border-top:1px solid var(--line);cursor:pointer}
+.fxRow b{display:block;font-size:16px}
+.fxRow small{display:block;font-size:13px;color:var(--muted);line-height:1.45}
+.fxRow.locked{opacity:.55;cursor:not-allowed}
+.fxSw{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;margin:0;border-radius:99px;background:#c3ccdb;position:relative;cursor:pointer;transition:background .2s}
+.fxSw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0a122440;transition:transform .2s var(--ease)}
+.fxSw:checked{background:var(--btn)}
+.fxSw:checked::after{transform:translateX(20px)}
+.fxSw:disabled{cursor:not-allowed}
+.fxFoot{display:flex;gap:8px;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.fxFoot .btn{min-height:40px;padding:8px 14px;font-size:14px}
+/* 角落通知 */
+.fxToasts{position:fixed;right:16px;bottom:16px;z-index:55;display:grid;gap:10px;justify-items:end;pointer-events:none}
+.fxToast{display:flex;gap:12px;align-items:center;padding:10px 16px 10px 10px;border-radius:16px;border:2px solid #0000;background:linear-gradient(#0a1224,#0a1224) padding-box,var(--holo) border-box;color:#fff;box-shadow:0 20px 40px -16px #0a1224aa;max-width:min(360px,calc(100vw - 32px));animation:toastIn .45s var(--ease) both}
+.fxToast b{display:block;font-size:15px}
+.fxToast small{display:block;font-size:13px;color:#c7d2ea;line-height:1.4}
+.fxToast.out{animation:toastOut .4s ease both}
+.fxToastIcon{flex:none;display:grid;place-items:center}
+@keyframes toastIn{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes toastOut{to{opacity:0;transform:translateX(30px)}}
+/* 卡片 3D 傾斜 */
+.tilt3d{transform:perspective(900px) rotateX(var(--tX,0deg)) rotateY(var(--tY,0deg)) translateY(-4px)!important;transition:transform .12s ease-out,box-shadow .3s!important;will-change:transform}
+.chap.tilt3d,.labCard.tilt3d{background:radial-gradient(circle at var(--tgx,50%) var(--tgy,50%),#e4ecff,#fff0 60%) padding-box,linear-gradient(var(--card),var(--card)) padding-box,var(--holo) border-box}
+/* 介面設定把「動畫效果」關掉時：和系統的減少動態效果一樣 */
+html.fx-still *,html.fx-still ::before,html.fx-still ::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html.fx-still::view-transition-old(root),html.fx-still::view-transition-new(root){animation:none!important}
+html.fx-still .rv{opacity:1!important;transform:none!important}
+@media(max-width:520px){.fxBtn{width:40px;height:40px;margin-left:4px}.fxPanel{top:62px;right:12px}}
