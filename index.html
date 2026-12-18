@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>列印駕照</title>
+<meta name="claude:search" content="北科工設系學會的 3D 列印線上課程：先看影片學 FDM 3D 列印基礎，再學 Phrozen Arco 機台的進料、換色、退料與 USB 列印。每章有小測驗，兩部分都過關後參加結業考，考到 80 分就拿到「列印駕照」，可以加入器材組 LINE 群組並取得切片軟體。黑底紅色重點的教材網站，附機台實拍照片與廠商教學影片。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#home" aria-label="回到首頁">
+    <svg viewBox="0 0 40 28" width="40" height="28" aria-hidden="true"><rect x="1" y="1" width="38" height="26" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="7" width="10" height="13" rx="1.5" fill="var(--red)"/><path d="M20 9h14M20 14h10M20 19h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span>列印駕照</span>
+  </a>
+  <nav>
+    <a href="#home">學習地圖</a>
+    <a href="#exam">結業考</a>
+    <span class="pill" id="navProg">0 / 17</span>
+  </nav>
+</header>
+
+<main id="home" class="view">
+  <section class="hero">
+    <div class="heroText">
+      <p class="kicker">北科工設系學會 器材組 · Phrozen Arco × 3 台</p>
+      <h1>考到列印駕照，<br>就能自己開 Arco</h1>
+      <p class="lead">先看影片學 3D 列印基礎，再一步一步學系上這台 Arco 怎麼進料、換色、開始列印。每章小測驗全對才過關；兩部分都完成後參加結業考，考到 80 分就能加入器材組 LINE 群組，並取得 PhrozenOrca 切片軟體。</p>
+      <div class="cta">
+        <a class="btn" id="startBtn" href="#c-b1">開始學習</a>
+        <a class="btn ghost" href="#exam">看結業考規則</a>
+      </div>
+    </div>
+    <figure class="heroPic">
+      <img src="img/arco-hero.jpg" alt="系學會的 Phrozen Arco 3D 印表機正面" width="600" height="909">
+      <div class="card" id="heroCard" aria-live="polite">
+        <div class="cardTop"><b>列印駕照</b><span>Phrozen Arco</span></div>
+        <div class="cardBody">
+          <svg viewBox="0 0 60 72" class="cardIcon" aria-hidden="true"><rect x="4" y="4" width="52" height="64" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><rect x="10" y="18" width="40" height="5" fill="currentColor"/><rect x="24" y="23" width="12" height="9" fill="var(--red)"/><path d="M14 58h32M18 52h24M22 46h16" stroke="var(--red)" stroke-width="4"/></svg>
+          <dl>
+            <dt>持有人</dt><dd id="cardName">還沒報名結業考</dd>
+            <dt>狀態</dt><dd id="cardState">學習中</dd>
+          </dl>
+        </div>
+        <div class="meter"><i id="cardBar"></i></div>
+      </div>
+    </figure>
+  </section>
+
+  <section class="band roadmap">
+    <ol class="road" id="road">
+      <li><b>第一部分</b><span>3D 列印基礎</span><div class="meter"><i></i></div><em></em></li>
+      <li><b>第二部分</b><span>Arco 機台操作</span><div class="meter"><i></i></div><em></em></li>
+      <li><b>結業考</b><span>30 題，80 分過關</span><div class="meter"><i></i></div><em></em></li>
+    </ol>
+  </section>
+
+  <section class="band part" id="part-p1"></section>
+  <section class="band part alt" id="part-p2"></section>
+
+  <section class="band examBand">
+    <div class="wrap examPromo">
+      <div>
+        <h2>結業考</h2>
+        <p>兩部分的章節小測驗都過關後開放。從題庫隨機抽 30 題（基礎 15 題、Arco 15 題），80 分及格。不限時間，沒過可以馬上重考，每次的題目都不一樣。</p>
+      </div>
+      <a class="btn" href="#exam" id="examPromoBtn">前往結業考</a>
+    </div>
+  </section>
+</main>
+
+<main id="chapter" class="view" hidden></main>
+<main id="exam" class="view" hidden></main>
+<main id="license" class="view" hidden></main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><b>列印駕照</b> · 北科工設系學會 器材組</p>
+    <p>學習進度只存在這台裝置的瀏覽器裡；換手機或電腦需要重新完成小測驗。</p>
+    <p><button class="link" id="resetBtn" type="button">清除這台裝置上的學習進度</button></p>
+  </div>
+</footer>
+
+<div class="dialog" id="dlg" hidden>
+  <div class="dialogBox" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <h3 id="dlgTitle"></h3>
+    <p id="dlgText"></p>
+    <div class="dialogBtns">
+      <button class="btn ghost" id="dlgNo" type="button">取消</button>
+      <button class="btn" id="dlgYes" type="button">確定</button>
+    </div>
+  </div>
+</div>
+
+<script src="course.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
