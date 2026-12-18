@@ -63,7 +63,7 @@ const io = !reduce && 'IntersectionObserver' in window ? new IntersectionObserve
   if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
 }), { rootMargin: '0px 0px -6% 0px' }) : null;
 if (io) document.documentElement.classList.add('anim');
-const RV = '.road>li, .partHead, .grid>li, .examPromo, .chBody>section, .chBody>nav, .q, .examWrap>:not(.qList):not(#vOut), .next section';
+const RV = '.road>li, .partHead, .grid>li, .examPromo, .bookText, .bookFacts>li, .chBody>section, .chBody>nav, .q, .examWrap>:not(.qList):not(#vOut), .next section';
 function reveal(root) {
   if (!io) return;
   root.querySelectorAll(RV).forEach(el => {

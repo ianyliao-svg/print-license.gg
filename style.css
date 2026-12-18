@@ -96,6 +96,14 @@ button{font:inherit;color:inherit}
 .examBand .btn{background:#fff;color:var(--red);border-color:#fff}
 .examPromo{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
 .examPromo p{color:#fff;max-width:62ch;margin:0}
+.heroBook{margin:14px 0 0;font-size:15px;color:var(--muted)}
+.heroBook a{color:var(--red);font-weight:700;text-decoration:none}.heroBook a:hover{text-decoration:underline}
+.bookBand{background:var(--band)}
+.bookPromo{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.bookText h2{margin:4px 0 10px}.bookText p{max-width:58ch}
+.bookFacts{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.bookFacts li{display:grid;gap:2px;padding:14px 18px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:12px}
+.bookFacts b{font-size:20px;font-weight:900}.bookFacts span{font-size:14px;color:var(--muted)}
 
 /* chapter view */
 .chHead{background:linear-gradient(180deg,#f7f3ee,var(--hero));color:var(--heroInk);border-bottom:1px solid var(--line);padding:clamp(24px,4vw,48px) var(--gut)}
@@ -327,7 +335,14 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
   .lic{grid-template-columns:minmax(0,1fr)}
   .licMain{max-width:560px;width:100%;margin:0 auto}
 }
+@media(max-width:820px){.bookPromo{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:370px){.top .brand span{display:none}}
 @media(max-width:520px){
+  .navLong{display:none}
+  .top .brand{flex:none;white-space:nowrap;font-size:18px;gap:8px}
+  .top nav{flex-wrap:nowrap;gap:0}
+  .top nav a{padding:10px 8px;white-space:nowrap}
+  .top .pill{font-size:13px;padding:3px 8px;margin-left:4px}
   .vForm{grid-template-columns:minmax(0,1fr)}
   .idTop small span{display:none}
   .idTop>span{font-size:12px}

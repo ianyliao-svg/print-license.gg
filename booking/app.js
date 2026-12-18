@@ -179,6 +179,7 @@ function renderBoard() {
       <h1>3D 列印機預約</h1>
       <p class="lead">${S.machines.length} 台 Phrozen Arco，平日開放預約。現在 <b class="freeN">${freeN} 台</b>空閒。</p>
       <div class="row"><a class="btn" href="#book">我要預約</a><a class="btn ghost" href="#me">我的預約</a></div>
+      <p class="small noLic">還沒有列印駕照？<a href="../">先去上課、考結業考 →</a></p>
       <p class="upd" id="upd">更新於 ${new Date(lastAt).toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' })}・每 30 秒自動更新 <button class="link" id="refreshBtn" type="button">立即更新</button></p>
     </div></section>
     <div class="bWrap">

@@ -1,5 +1,6 @@
 /* 列印預約：在 ../style.css 的基礎上加的樣式 */
 .top .bnav a:first-child{display:inline-flex}
+.noLic{margin:14px 0 0}.noLic a{color:var(--red);font-weight:700;text-decoration:none}
 .bnav a.on{background:var(--band);font-weight:700;color:var(--red)}
 .demoBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 14px;padding:8px var(--gut);background:#fff4d6;border-bottom:1px solid #f0d58a;font-size:14px;color:#5c4400}
 .demoBar .link{min-height:32px;padding:0;color:#5c4400}
@@ -193,6 +194,7 @@
   .bnav a{white-space:nowrap}
   .top .bnav{flex-wrap:nowrap;gap:0}
   .bnav a{padding:10px 8px;font-size:15px}
+  .bnav .toCourse{display:none}
   .form.two{grid-template-columns:minmax(0,1fr)}
   .ptsNum{text-align:left}.pips{justify-content:flex-start}
   .bForm fieldset{padding:14px 14px 16px}
