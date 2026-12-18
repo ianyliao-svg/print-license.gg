@@ -233,6 +233,7 @@ function renderBook() {
         <fieldset><legend><i>1</i>你是誰</legend>
           <div class="form two"><label for="fName">姓名<input id="fName" autocomplete="name" maxlength="20"></label>
           <label for="fSid">學號<input id="fSid" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"></label></div>
+          <p class="sidHint" id="sidHint" aria-live="polite"></p>
           <label class="chk"><input type="checkbox" id="fRemember" checked> 在這台裝置記住我</label>
         </fieldset>
         <fieldset><legend><i>2</i>切片預估時間</legend>
@@ -267,11 +268,27 @@ function renderBook() {
       if (e.target.id === 'fDay') { fillTimes(); summary(); }
       if (e.target.id === 'fTime') summary();
       if (e.target.id === 'fShot') pickShot(e.target.files[0]);
+      if (e.target.id === 'fSid') checkLicense();
     });
     f.addEventListener('click', e => { const c = e.target.closest('[data-alt]'); if (c) { pickTime(+c.dataset.alt); summary(); } });
     f.addEventListener('submit', e => { e.preventDefault(); submitBook(); });
   }
   fillDays(); fillTimes(); summary();
+}
+// 填完學號就先查有沒有列印駕照（示範模式不檢查）
+let licSeq = 0;
+async function checkLicense() {
+  const el = $('#sidHint'), sid = L.normSid($('#fSid').value), seq = ++licSeq;
+  if (!el) return;
+  el.className = 'sidHint'; el.innerHTML = '';
+  if (DEMO || !/^[A-Z0-9]{5,12}$/.test(sid)) return;
+  try {
+    const r = await api('me', { sid });
+    if (seq !== licSeq || r.licensed == null) return;
+    el.className = 'sidHint ' + (r.licensed ? 'ok' : 'bad');
+    el.innerHTML = r.licensed ? '✓ 這個學號有列印駕照。'
+      : '這個學號還沒有列印駕照紀錄，不能預約。<a href="../">先去考列印駕照</a>；已經考過的話，用考試時的那台裝置打開「我的駕照」頁面就會自動登記。';
+  } catch (e) { }
 }
 const estMin = () => (Math.max(0, parseInt($('#fH').value, 10) || 0)) * 60 + Math.max(0, parseInt($('#fM').value, 10) || 0);
 function fillDays() {
@@ -446,7 +463,7 @@ function renderRules() {
     <div class="bWrap narrow bRules">
       <h2>預約</h2>
       <ul>
-        <li>只有<b>通過列印駕照結業考</b>的人可以預約。填姓名、學號、切片預估時間，並上傳切片截圖。</li>
+        <li>只有<b>通過列印駕照結業考</b>的人可以預約（系統會用學號檢查）。填姓名、學號、切片預估時間，並上傳切片截圖。</li>
         <li>只開放<b>平日</b>，可以過夜列印；週五的預約最晚要在 24:00 前結束。</li>
         <li>時段以 ${R.slot} 分鐘為單位；預約時間＝切片預估時間＋${R.buffer} 分鐘取件清理。</li>
         <li>單次最長 ${R.maxEst / 60} 小時，最多預約 ${R.aheadDays} 天內，每人同時最多 ${R.maxOpen} 筆還沒完成的預約。</li>

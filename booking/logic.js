@@ -18,6 +18,8 @@ var Logic = (function () {
     startPoints: 10,   // 每人 10 點
     suspendDays: 14,   // 點數扣完停權 14 天
     shotDays: 30,      // 截圖保存 30 天
+    passScore: 80,     // 結業考及格分數（要和 course.js 的 passScore 一樣）
+    requireLicense: true, // 預約時檢查學號有沒有列印駕照（接上試算表後才會檢查）
     penalties: [
       { key: 'noshow', name: '預約了沒來（開始時間過了 20 分鐘還沒按「開始列印」）', pts: 2, auto: true },
       { key: 'overtime', name: '超時（預約時間結束了還沒按「已完成」，也沒有延長）', pts: 2, auto: true },
@@ -204,7 +206,7 @@ var Logic = (function () {
       bookings: db.bookings.filter(function (b) { return b.status !== 'cancelled' && b.end > from && b.start < to; }).map(pub)
     };
   }
-  function book(db, req, now, io) {
+  function book(db, req, now, io, isAdmin) {
     var name = String(req.name || '').trim(), sid = normSid(req.sid), est = Math.round(+req.est), start = +req.start;
     if (!name || name.length > 20) fail('請填姓名（20 字以內）。');
     if (!/^[A-Z0-9]{5,12}$/.test(sid)) fail('學號格式不對：請填 5 到 12 個英文字母或數字。');
@@ -216,6 +218,8 @@ var Logic = (function () {
     var len = lenFor(est), end = start + len * MIN;
     var w = windowError(db, start, end);
     if (w) fail(w);
+    if (R.requireLicense && db.licenses && !db.licenses[sid] && !isAdmin)
+      fail('這個學號（' + sid + '）還沒有列印駕照紀錄，要先通過列印駕照結業考才能預約。已經考過的人：用考試時的那台裝置打開「我的駕照」頁面就會自動登記；換了裝置的話，請器材長幫你登記。', { noLicense: true });
     var p = db.people[sid];
     if (p && p.points <= 0) fail(suspendedMsg(p, now));
     var open = db.bookings.filter(function (b) { return b.sid === sid && (b.status === 'booked' || b.status === 'printing'); }).length;
@@ -283,6 +287,7 @@ var Logic = (function () {
     var p = db.people[sid];
     return {
       person: p ? { sid: sid, name: p.name, points: p.points, until: p.until } : { sid: sid, name: '', points: R.startPoints, until: 0 },
+      licensed: db.licenses ? !!db.licenses[sid] : null,
       bookings: db.bookings.filter(function (b) { return b.sid === sid; }).sort(function (a, b) { return b.start - a.start; }).slice(0, 20).map(pub),
       history: db.log.filter(function (e) { return e.sid === sid && e.delta; }).slice(-30).reverse()
     };
@@ -291,6 +296,58 @@ var Logic = (function () {
     var b = find(db, req, true);
     if (!b.shot) fail('這筆預約沒有截圖（超過 ' + R.shotDays + ' 天的截圖會自動刪除）。');
     return { data: io.readShot(b.shot) };
+  }
+
+  /* ---------- 列印駕照（課程網站送來的考試結果） ---------- */
+  // 證號：和課程網站 app.js 的 licCode 一樣的算法
+  function licCode(name, sid, date, score) {
+    var h = 0, cs = Array.from(String(name) + String(sid) + String(date) + String(score));
+    for (var i = 0; i < cs.length; i++) h = (h * 31 + cs[i].codePointAt(0)) >>> 0;
+    var t = h.toString(36).toUpperCase().slice(-4);
+    while (t.length < 4) t = '0' + t;
+    return 'PL-' + String(date).replace(/-/g, '').slice(2) + '-' + t;
+  }
+  function licIn(req) {
+    var o = { rawSid: String(req.sid || '').trim(), name: String(req.name || '').trim(), dept: String(req.dept || '').trim().slice(0, 20),
+      score: Math.round(+req.score), date: String(req.date || ''), code: String(req.code || '').toUpperCase() };
+    o.sid = normSid(o.rawSid);
+    if (!o.name || o.name.length > 20) fail('姓名要在 20 字以內。');
+    if (!o.sid || o.sid.length > 20) fail('學號格式不對。');
+    if (!(o.score >= 0 && o.score <= 100)) fail('成績要在 0 到 100 之間。');
+    return o;
+  }
+  // 寫進駕照名單；同一個學號以最新的發照日期為準
+  function grant(db, now, o, via) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date) || parse(o.date + ' 00:00') > now + DAY) fail('發照日期不對。');
+    if (o.score < R.passScore) fail('成績沒有到及格分數。');
+    if (licCode(o.name, o.rawSid, o.date, o.score) !== o.code) fail('證號和資料對不上。');
+    var old = db.licenses[o.sid];
+    if (old && old.code === o.code) return old;
+    if (old && old.date > o.date) return old;
+    var l = db.licenses[o.sid] = { sid: o.sid, name: o.name, dept: o.dept, score: o.score, date: o.date, code: o.code, via: via, at: now, note: '' };
+    db.licDirty = true;
+    addLog(db, now, old ? '駕照更新' : '駕照登記', l, 0, '結業考 ' + o.score + ' 分，' + o.date + '，' + o.code + (via === '補登記' ? '（補登記）' : ''), '學員');
+    return l;
+  }
+  function needLic(db) { if (!db.licenses) fail('示範模式沒有駕照名單。'); }
+  // 交卷：記一筆考試紀錄，及格的話登記駕照
+  function exam(db, req, now) {
+    needLic(db);
+    var o = licIn(req), pass = o.score >= R.passScore;
+    db.exams = db.exams || [];
+    db.exams.push({ t: now, id: String(req.id || '').slice(0, 20), sid: o.sid, name: o.name, dept: o.dept, score: o.score, pass: pass, n: Math.max(1, Math.round(+req.n) || 1) });
+    db.dirty = true;
+    var l = null, reason = '';
+    if (pass) {
+      try { l = grant(db, now, o, '考試'); } catch (e) { if (!(e instanceof Fail)) throw e; reason = e.message; }
+    }
+    return { licensed: !!l, reason: reason };
+  }
+  // 補登記：在這個功能上線前就考過的人，打開駕照頁時自動送來
+  function license(db, req, now) {
+    needLic(db);
+    var l = grant(db, now, licIn(req), '補登記');
+    return { licensed: true, date: l.date };
   }
 
   /* ---------- 器材組（要管理密碼） ---------- */
@@ -303,6 +360,37 @@ var Logic = (function () {
     s.people = people;
     s.log = db.log.slice(-150).reverse();
     return s;
+  }
+  function licAdmin(db, req, now, io) {
+    needLic(db);
+    var seen = {}, exams = (io.readExams ? io.readExams() : []).concat(db.exams || []).filter(function (e) {
+      if (!e.id) return true;
+      if (seen[e.id]) return false;
+      return (seen[e.id] = true);
+    });
+    var lic = Object.keys(db.licenses).map(function (k) { return db.licenses[k]; })
+      .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at; });
+    return { licenses: lic, exams: exams, passScore: R.passScore };
+  }
+  function licAdd(db, req, now) {
+    needLic(db);
+    var sid = normSid(req.sid), name = String(req.name || '').trim();
+    if (!/^[A-Z0-9]{5,12}$/.test(sid)) fail('學號格式不對：請填 5 到 12 個英文字母或數字。');
+    if (!name || name.length > 20) fail('請填姓名（20 字以內）。');
+    if (db.licenses[sid]) fail('這個學號已經有駕照了。');
+    var l = db.licenses[sid] = { sid: sid, name: name, dept: String(req.dept || '').trim().slice(0, 20), score: '', date: dateKey(now), code: '', via: '手動', at: now, note: String(req.note || '').slice(0, 60) };
+    db.licDirty = true;
+    addLog(db, now, '駕照登記', l, 0, '器材組手動登記' + (l.note ? '：' + l.note : ''), '器材組');
+    return { license: l };
+  }
+  function licRemove(db, req, now) {
+    needLic(db);
+    var sid = normSid(req.sid), l = db.licenses[sid];
+    if (!l) fail('名單裡沒有這個學號。');
+    delete db.licenses[sid];
+    db.licDirty = true;
+    addLog(db, now, '駕照移除', l, 0, String(req.note || '器材組移除').slice(0, 60), '器材組');
+    return {};
   }
   function setMachine(db, req, now) {
     var m = String(req.machine), c = db.machines[m];
@@ -377,8 +465,8 @@ var Logic = (function () {
     return { booking: full(b) };
   }
 
-  var PUBLIC = { state: state, book: book, start: start, done: done, extend: extend, cancel: cancel, me: me, shot: shot, sweep: function () { return {}; } };
-  var ADMIN = { login: function () { return {}; }, admin: admin, setMachine: setMachine, closeDay: closeDay, adjust: adjust, restore: restore, semester: semester, move: move };
+  var PUBLIC = { state: state, book: book, start: start, done: done, extend: extend, cancel: cancel, me: me, shot: shot, exam: exam, license: license, sweep: function () { return {}; } };
+  var ADMIN = { login: function () { return {}; }, admin: admin, setMachine: setMachine, closeDay: closeDay, adjust: adjust, restore: restore, semester: semester, move: move, licAdmin: licAdmin, licAdd: licAdd, licRemove: licRemove };
 
   // 處理一個請求；出錯時回傳 { ok: false, error }，自動處理（沒來、超時）的結果照樣保留
   function dispatch(db, req, now, io, isAdmin) {
@@ -401,7 +489,7 @@ var Logic = (function () {
   return {
     R: R, STATUS: STATUS, MIN: MIN, HOUR: HOUR, DAY: DAY,
     pad: pad, parts: parts, fmt: fmt, parse: parse, dayStart: dayStart, dateKey: dateKey, clock: clock, day: day, label: label,
-    floorSlot: floorSlot, lenFor: lenFor, hm: hm, normSid: normSid, fresh: fresh,
+    floorSlot: floorSlot, lenFor: lenFor, hm: hm, normSid: normSid, fresh: fresh, licCode: licCode,
     windowError: windowError, holds: holds, isFree: isFree, pickMachine: pickMachine, options: options, sweep: sweep, dispatch: dispatch
   };
 })();

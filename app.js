@@ -86,6 +86,62 @@ function ask(title, text, yes = '確定', no = '取消') {
   });
 }
 
+/* ---------- 器材組的駕照名單（和預約網站共用同一份 Google 試算表） ---------- */
+const API = String((window.BOOKING_CONFIG || {}).api || '').trim();
+const PW_KEY = 'printBooking.pw';   // 和預約管理頁共用：登入一次兩邊都能用
+const netErr = m => Object.assign(new Error(m), { net: true });
+async function api(action, data = {}) {
+  if (!API) throw new Error('還沒接上 Google 試算表。');
+  let r, res;
+  try { r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action }, data)) }); }
+  catch (e) { throw netErr('連不上器材組的系統，請檢查網路後再試一次。'); }
+  try { res = await r.json(); } catch (e) { throw netErr('系統回應的格式不對，請稍後再試一次。'); }
+  // 後端還是舊版（Apps Script 還沒貼上新程式、部署新版本）
+  if (!res.ok && /^不認得的動作/.test(res.error || '')) throw Object.assign(new Error('器材組的 Google 試算表程式還是舊版：請把 Code.gs 和 logic.js 的新版貼進 Apps Script，再部署新版本。'), { res, old: true });
+  if (!res.ok) throw Object.assign(new Error(res.error || '發生錯誤，請再試一次。'), { res });
+  return res;
+}
+// 考試結果先放進 st.outbox，送成功才拿掉；網路斷掉的話，下次打開網站再送
+let flushing = null, waitWhy = '';
+function queue(action, data) { st.outbox = (st.outbox || []).concat([{ action, data }]); save(); return flush(); }
+function flush() {
+  if (!API) return Promise.resolve();
+  if (flushing) return flushing;
+  flushing = (async () => {
+    while ((st.outbox || []).length) {
+      const job = st.outbox[0], mine = st.pass && job.data.code && job.data.code === st.pass.code;
+      try {
+        const r = await api(job.action, job.data);
+        if (mine) { st.pass.reg = !!r.licensed; st.pass.regErr = r.licensed ? '' : (r.reason || ''); }
+      } catch (e) {
+        // 網路斷掉，或後端還是舊版（不認得這個動作）：留著，下次打開網站再送
+        if (e.net || e.old) { waitWhy = e.net ? '連不上器材組的系統' : '器材組的系統還沒更新'; break; }
+        if (mine) st.pass.regErr = e.message;
+      }
+      st.outbox.shift(); save(); waitWhy = '';
+    }
+  })().finally(() => { flushing = null; regStatus(); });
+  return flushing;
+}
+// 這個功能上線前就考過的人：自動補登記到名單
+function ensureReg() {
+  if (!API || !st.pass || st.pass.reg) return;
+  const P = st.pass;
+  if (!(st.outbox || []).some(j => j.data.code === P.code))
+    st.outbox = (st.outbox || []).concat([{ action: 'license', data: { name: P.name, sid: P.sid, dept: P.dept || '', score: P.score, date: P.date, code: P.code } }]);
+  save(); flush();
+}
+function regStatus() {
+  const el = $('#regMsg');
+  if (!el || !API || !st.pass) return;
+  const P = st.pass, pending = (st.outbox || []).some(j => j.data.code === P.code);
+  el.className = 'small regMsg' + (P.reg ? ' ok' : P.regErr && !pending ? ' bad' : '');
+  el.textContent = P.reg ? '✓ 已經登記到器材組的駕照名單，可以預約了。'
+    : P.regErr && !pending ? `還沒登記到駕照名單：${P.regErr}請把駕照圖片傳給器材長，請他幫你登記。`
+    : flushing ? '正在登記到器材組的駕照名單…'
+    : `還沒登記到駕照名單（${waitWhy || '連不上器材組的系統'}），下次打開這個網站會自動再試。`;
+}
+
 /* ---------- 首頁 ---------- */
 function renderHome() {
   C.parts.forEach((p, pi) => {
@@ -391,7 +447,7 @@ function renderExam() {
   const p = st.profile;
   v.innerHTML = head + `<div class="examWrap">
       <div class="rules"><div><b>30 題</b><span>基礎 ${CFG.examPerPart}＋Arco ${CFG.examPerPart}</span></div><div><b>${CFG.passScore} 分</b><span>及格（答對 ${Math.ceil(30 * CFG.passScore / 100)} 題）</span></div><div><b>不限時</b><span>大約 ${mins(examSec)} 分鐘，可以回去翻教材</span></div><div><b>可重考</b><span>每次題目不同</span></div></div>
-      <h2>填寫資料</h2><p class="small">會印在你的列印駕照上，器材長加你進群組時會核對。</p>
+      <h2>填寫資料</h2><p class="small">會印在你的列印駕照上，器材長加你進群組時會核對。交卷後，姓名、學號、系級和成績會記到器材組的考試紀錄；考過的話也會登記到駕照名單，預約機台時用學號檢查。</p>
       <div class="form">
         <label for="fName">姓名<input id="fName" autocomplete="name" value="${esc(p.name || '')}" required></label>
         <label for="fSid">學號<input id="fSid" autocomplete="off" value="${esc(p.sid || '')}" required></label>
@@ -424,13 +480,16 @@ async function submitExam() {
   const score = Math.round(right / items.length * 100);
   const byPart = pid => { const xs = items.filter(it => partOfQ(it.q) === pid); return [xs.filter(isRight).length, xs.length]; };
   st.tries = (st.tries || 0) + 1;
+  const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, sid, dept: $('#fDept').value.trim(), score, date: today(), n: st.tries };
   if (score >= CFG.passScore) {
-    const date = today();
-    st.pass = { name, sid, dept: $('#fDept').value.trim(), score, date, code: licCode(name, sid, date, score) };
+    st.pass = { name, sid, dept: rec.dept, score, date: rec.date, code: licCode(name, sid, rec.date, score) };
+    rec.code = st.pass.code;
+    queue('exam', rec);
     save(); exam = null; renderChrome();
     location.hash = 'license';
     return;
   }
+  queue('exam', rec);
   save();
   const wrongCh = [...new Set(items.filter(it => !isRight(it)).map(it => it.q.ch))].map(id => byId[id]);
   const [r1, t1] = byPart('p1'), [r2, t2] = byPart('p2');
@@ -685,9 +744,11 @@ function renderLicense() {
         <section><h3>3. 預約機台</h3>
           <p class="small">到列印預約網站登記時間、上傳切片截圖，系統會自動分配機台。線材自備，只能用拓竹（Bambu Lab）官方線材；教室自己到系辦借。</p>
           <div class="row"><a class="btn" href="${esc(CFG.bookingUrl || 'booking/')}">去預約</a></div>
+          <p class="small regMsg" id="regMsg" aria-live="polite"></p>
           <p><a href="#c-a8">複習：系學會使用規範與記點</a></p></section>
       </div>
     </div>`;
+  regStatus(); ensureReg();
   $('#copyLine').onclick = () => {
     const done = t => { $('#copyMsg').textContent = t; };
     (navigator.clipboard ? navigator.clipboard.writeText(CFG.lineUrl) : Promise.reject()).then(() => done('已複製群組連結。'), () => done('無法自動複製，連結：' + CFG.lineUrl));
@@ -735,7 +796,7 @@ function renderLicense() {
 /* ---------- 驗證駕照（給器材長，不放在選單裡） ---------- */
 function renderVerify() {
   const v = $('#verify');
-  v.innerHTML = `<section class="chHead"><div class="wrap"><div class="crumb"><a href="#home">學習地圖</a> · 驗證駕照</div><h1>驗證列印駕照</h1>
+  v.innerHTML = `<section class="chHead"><div class="wrap"><div class="crumb"><a href="#home">學習地圖</a> · <a href="#staff">駕照管理</a> · 驗證駕照</div><h1>驗證列印駕照</h1>
       <p>器材組工作人員專用：照著學員傳來的駕照圖片填資料，確認證號和圖片上的資料對得上。</p></div></section>
     <div class="examWrap">
       <form class="form vForm" id="vForm" novalidate>
@@ -777,6 +838,115 @@ function renderVerify() {
   };
 }
 
+/* ---------- 駕照管理（器材組，要管理密碼；和預約管理同一個密碼） ---------- */
+let staffData = null, staffQ = '', staffF = 'all';
+const tw = (t, o) => new Date(t).toLocaleString('zh-TW', Object.assign({ timeZone: 'Asia/Taipei', hour12: false }, o));
+const twTime = t => t ? tw(t, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+async function renderStaff(force) {
+  const v = $('#staff');
+  const head = `<section class="chHead"><div class="wrap"><div class="crumb"><a href="#home">學習地圖</a> · 駕照管理</div><h1>駕照管理</h1>
+    <p>器材組工作人員專用：誰考到列印駕照、考試紀錄和通過率。</p></div></section>`;
+  const box = html => { v.innerHTML = head + `<div class="examWrap staffWrap">${html}</div>`; };
+  if (!API) return box(`<p>還沒接上器材組的 Google 試算表（<code>booking/config.js</code> 的 <code>api</code> 是空白），所以沒有名單可以看。</p><p><a href="#verify">用駕照圖片上的資料驗算證號</a></p>`);
+  const pw = sessionStorage.getItem(PW_KEY) || '';
+  if (!pw) {
+    box(`<form class="form sLogin" id="sLogin"><label for="sPw">管理密碼<input id="sPw" type="password" autocomplete="current-password" required></label>
+      <div class="row"><button class="btn" type="submit">登入</button></div></form><p class="err" id="sErr" role="alert"></p>
+      <p class="small">和預約網站的管理密碼一樣。登入一次，關掉這個分頁前兩邊都不用再輸入。</p>`);
+    $('#sPw').focus();
+    $('#sLogin').onsubmit = async e => {
+      e.preventDefault();
+      const btn = $('#sLogin button'); btn.disabled = true; btn.textContent = '登入中…';
+      try { staffData = await api('licAdmin', { pw: $('#sPw').value, asAdmin: true }); sessionStorage.setItem(PW_KEY, $('#sPw').value); renderStaff(); }
+      catch (err) { $('#sErr').textContent = err.message; btn.disabled = false; btn.textContent = '登入'; }
+    };
+    return;
+  }
+  if (!staffData || force) {
+    if (!staffData) box('<p class="small">載入中…</p>');
+    try { staffData = await api('licAdmin', { pw, asAdmin: true }); }
+    catch (err) {
+      if (err.res && /管理密碼/.test(err.message)) { sessionStorage.removeItem(PW_KEY); staffData = null; return renderStaff(); }
+      return box(`<p class="err">${esc(err.message)}</p><div class="row"><button class="btn" type="button" id="sRetry">再試一次</button></div>`), ($('#sRetry').onclick = () => renderStaff(true));
+    }
+  }
+  if (location.hash !== '#staff') return;
+  const D = staffData, lic = D.licenses, ex = D.exams.slice().sort((a, b) => b.t - a.t);
+  const passN = ex.filter(e => e.pass).length, people = new Set(ex.map(e => e.sid)).size;
+  const avg = ex.length ? Math.round(ex.reduce((n, e) => n + e.score, 0) / ex.length) : 0;
+  const month = today().slice(0, 7), newThisMonth = lic.filter(l => String(l.date).startsWith(month)).length;
+  const tries = {}; ex.forEach(e => { tries[e.sid] = (tries[e.sid] || 0) + 1; });
+  const depts = {}; lic.forEach(l => { const k = l.dept || '（沒填）'; depts[k] = (depts[k] || 0) + 1; });
+  const tile = (label, value, sub) => `<div class="kpi"><span>${label}</span><b>${value}</b><small>${sub}</small></div>`;
+  box(`<div class="row sBar"><button class="btn ghost" type="button" data-s="reload">重新整理</button><button class="btn ghost" type="button" data-s="logout">登出</button></div>
+    <div class="kpis">
+      ${tile('有列印駕照', `${lic.length} 人`, `本月新增 ${newThisMonth} 人`)}
+      ${tile('參加過結業考', `${people} 人`, `共考了 ${ex.length} 次`)}
+      ${tile('通過率', ex.length ? Math.round(passN / ex.length * 100) + '%' : '—', ex.length ? `${ex.length} 次考試中 ${passN} 次及格` : '還沒有考試紀錄')}
+      ${tile('平均分數', ex.length ? `${avg} 分` : '—', `及格分數 ${D.passScore} 分`)}
+    </div>
+    ${lic.length ? `<h2>各系級</h2><div class="sWrap"><table class="sTbl sDept"><thead><tr><th>系級</th><th class="n">有駕照</th></tr></thead><tbody>
+      ${Object.entries(depts).sort((a, b) => (a[0] === '（沒填）') - (b[0] === '（沒填）') || b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `<tr><td>${esc(k)}</td><td class="n">${n} 人</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <h2>駕照名單</h2>
+    <label class="sSearch">搜尋<input id="sQ" type="search" placeholder="姓名、學號、證號或系級" value="${esc(staffQ)}" autocomplete="off"></label>
+    <p class="small" id="sCount"></p>
+    <div class="sWrap"><table class="sTbl"><thead><tr><th>發照日期</th><th>姓名</th><th>學號</th><th>系級</th><th class="n">分數</th><th>證號</th><th class="n">考了幾次</th><th>登記方式</th><th></th></tr></thead>
+      <tbody id="sRows"></tbody></table></div>
+    <details class="sAdd"><summary>手動登記一位（例如換了手機、找不到駕照頁的人）</summary>
+      <form class="form" id="sAddForm">
+        <label for="aSid">學號<input id="aSid" required autocomplete="off"></label>
+        <label for="aName">姓名<input id="aName" required autocomplete="off"></label>
+        <label for="aDept">系級<input id="aDept" autocomplete="off" placeholder="例：工設一甲"></label>
+        <label for="aNote">備註<input id="aNote" autocomplete="off" placeholder="例：當面看過駕照頁"></label>
+        <div class="row"><button class="btn" type="submit">登記</button></div>
+      </form><p class="err" id="aErr" role="alert"></p></details>
+    <h2>考試紀錄</h2>
+    <div class="row sFilter" role="group" aria-label="篩選考試紀錄">${[['all', '全部'], ['pass', '及格'], ['fail', '沒過']].map(([k, n]) => `<button type="button" class="chip${staffF === k ? ' on' : ''}" data-f="${k}" aria-pressed="${staffF === k}">${n}</button>`).join('')}</div>
+    <div class="sWrap"><table class="sTbl"><thead><tr><th>時間</th><th>姓名</th><th>學號</th><th>系級</th><th class="n">分數</th><th>結果</th><th class="n">第幾次</th></tr></thead>
+      <tbody id="eRows"></tbody></table></div>
+    <p class="small" id="eCount"></p>
+    <p class="small">完整資料在 Google 試算表的「駕照」和「考試紀錄」分頁。名單裡找不到的人，可以<a href="#verify">用駕照圖片上的資料驗算證號</a>。</p>`);
+  const viaTxt = { 考試: '考試', 補登記: '補登記', 手動: '手動' };
+  const drawLic = () => {
+    const q = staffQ.trim().toUpperCase();
+    const rows = lic.filter(l => !q || [l.name, l.sid, l.code, l.dept].some(x => String(x || '').toUpperCase().includes(q)));
+    $('#sRows').innerHTML = rows.map(l => `<tr><td>${esc(l.date)}</td><td>${esc(l.name)}</td><td>${esc(l.sid)}</td><td>${esc(l.dept || '')}</td>
+      <td class="n">${l.score === '' ? '' : esc(l.score)}</td><td class="mono">${esc(l.code || '')}</td><td class="n">${tries[l.sid] || ''}</td>
+      <td title="${esc(l.note || '')}">${esc(viaTxt[l.via] || l.via || '')}</td><td><button class="link" type="button" data-s="remove" data-sid="${esc(l.sid)}" data-name="${esc(l.name)}">移除</button></td></tr>`).join('')
+      || `<tr><td colspan="9" class="empty">${lic.length ? '沒有符合的人。' : '還沒有人登記。'}</td></tr>`;
+    $('#sCount').textContent = q ? `符合 ${rows.length} 人（共 ${lic.length} 人）` : `共 ${lic.length} 人`;
+  };
+  const drawEx = () => {
+    const rows = ex.filter(e => staffF === 'all' || (staffF === 'pass') === e.pass), shown = rows.slice(0, 100);
+    $('#eRows').innerHTML = shown.map(e => `<tr><td>${esc(twTime(e.t))}</td><td>${esc(e.name)}</td><td>${esc(e.sid)}</td><td>${esc(e.dept || '')}</td>
+      <td class="n">${e.score}</td><td><span class="rPill ${e.pass ? 'ok' : 'bad'}">${e.pass ? '及格' : '沒過'}</span></td><td class="n">${e.n}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="empty">還沒有考試紀錄。</td></tr>';
+    $('#eCount').textContent = rows.length > 100 ? `只顯示最近 100 筆（共 ${rows.length} 筆）。` : '';
+  };
+  drawLic(); drawEx();
+  $('#sQ').oninput = e => { staffQ = e.target.value; drawLic(); };
+  v.querySelector('.sFilter').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; staffF = b.dataset.f;
+    v.querySelectorAll('.sFilter .chip').forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); }); drawEx(); };
+  $('#sAddForm').onsubmit = async e => {
+    e.preventDefault();
+    const btn = $('#sAddForm button'); btn.disabled = true;
+    try {
+      await api('licAdd', { pw, asAdmin: true, sid: $('#aSid').value, name: $('#aName').value, dept: $('#aDept').value, note: $('#aNote').value });
+      staffQ = ''; await renderStaff(true);
+    } catch (err) { $('#aErr').textContent = err.message; btn.disabled = false; }
+  };
+  v.querySelector('.staffWrap').onclick = async e => {
+    const b = e.target.closest('[data-s]'); if (!b) return;
+    if (b.dataset.s === 'reload') { b.disabled = true; return renderStaff(true); }
+    if (b.dataset.s === 'logout') { sessionStorage.removeItem(PW_KEY); staffData = null; return renderStaff(); }
+    if (b.dataset.s === 'remove') {
+      if (!(await ask(`把 ${b.dataset.name} 移出駕照名單？`, '移除後這個學號就不能預約機台，要重新考過或手動登記才會回來。', '移除', '取消'))) return;
+      try { await api('licRemove', { pw, asAdmin: true, sid: b.dataset.sid }); await renderStaff(true); }
+      catch (err) { await ask('沒有移除成功', err.message, '好', ''); }
+    }
+  };
+}
+
 /* ---------- 路由 ---------- */
 // 換頁：舊頁淡出、新頁淡入（支援 View Transitions 的瀏覽器）；其他瀏覽器只做淡入
 let booted = false;
@@ -794,6 +964,7 @@ function show() {
   else if (h === 'exam') { id = 'exam'; renderExam(); document.title = '結業考｜列印駕照'; }
   else if (h === 'license') { id = 'license'; renderLicense(); document.title = '我的駕照｜列印駕照'; }
   else if (h === 'verify') { id = 'verify'; renderVerify(); document.title = '驗證駕照｜列印駕照'; }
+  else if (h === 'staff') { id = 'staff'; renderStaff(); document.title = '駕照管理｜列印駕照'; }
   else { renderHome(); document.title = '列印駕照'; }
   const v = $('#' + id);
   v.hidden = false;
@@ -819,6 +990,8 @@ function start(data) {
   }
   addEventListener('hashchange', route);
   route();
+  ensureReg(); flush();
+  addEventListener('online', () => flush());
 }
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }

@@ -1,5 +1,6 @@
 /* 列印預約：在 ../style.css 的基礎上加的樣式 */
 .top .bnav a:first-child{display:inline-flex}
+.sidHint{margin:6px 0 0;font-size:14px;min-height:0}.sidHint:empty{display:none}.sidHint.ok{color:var(--ok);font-weight:700}.sidHint.bad{color:var(--red)}.sidHint a{color:inherit;font-weight:700}
 .noLic{margin:14px 0 0}.noLic a{color:var(--red);font-weight:700;text-decoration:none}
 .bnav a.on{background:var(--band);font-weight:700;color:var(--red)}
 .demoBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 14px;padding:8px var(--gut);background:#fff4d6;border-bottom:1px solid #f0d58a;font-size:14px;color:#5c4400}

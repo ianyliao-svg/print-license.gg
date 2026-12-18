@@ -15,8 +15,11 @@ const TABS = {
   archive: { name: '預約封存', cols: ['編號', '建立時間', '姓名', '學號', '機台', '開始', '結束', '預估分鐘', '狀態', '實際開始', '完成時間', '超時', '截圖ID', '備註'] },
   people: { name: '點數', cols: ['學號', '姓名', '點數', '停權到', '更新時間'] },
   log: { name: '紀錄', cols: ['時間', '學號', '姓名', '項目', '點數變化', '說明', '操作者', '預約編號'] },
-  settings: { name: '設定', cols: ['項目', '內容'] }
+  settings: { name: '設定', cols: ['項目', '內容'] },
+  licenses: { name: '駕照', cols: ['學號', '姓名', '系級', '分數', '發照日期', '證號', '登記方式', '登記時間', '備註'] },
+  exams: { name: '考試紀錄', cols: ['時間', '學號', '姓名', '系級', '分數', '結果', '第幾次', '編號'] }
 };
+const EXAM_ROWS = 3000;                 // 管理頁最多讀最近 3000 筆考試紀錄
 
 /* ---------- 網站呼叫的入口 ---------- */
 function doGet(e) { return handle_((e && e.parameter) || {}); }
@@ -84,7 +87,14 @@ const IO = {
     const b = DriveApp.getFileById(id).getBlob();
     return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
   },
-  deleteShot(id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { } }
+  deleteShot(id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { } },
+  readExams() {
+    const sh = tab_(ss_(), 'exams');
+    return rows_(sh, 8, sh.getLastRow() - EXAM_ROWS + 1).filter(r => r[1] !== '').map(r => ({
+      t: t_(r[0]), sid: Logic.normSid(r[1]), name: String(r[2]), dept: String(r[3]), score: Number(r[4]) || 0,
+      pass: String(r[5]) === '通過', n: Number(r[6]) || 1, id: String(r[7] || '')
+    }));
+  }
 };
 function folder_() {
   const it = DriveApp.getFoldersByName(SHOT_FOLDER);
@@ -152,6 +162,13 @@ function load_() {
       if (d) db.closed.push({ date: d[1], note: d[2] });
     }
   });
+  db.licenses = {};
+  rows_(tab_(ss, 'licenses'), 9).filter(r => r[0] !== '').forEach(r => {
+    const sid = Logic.normSid(r[0]);
+    db.licenses[sid] = { sid: sid, name: String(r[1]), dept: String(r[2]), score: r[3] === '' ? '' : Number(r[3]), date: String(r[4]).slice(0, 10),
+      code: String(r[5]), via: String(r[6]), at: t_(r[7]), note: String(r[8] || '') };
+  });
+  db.exams = [];
   const lsh = tab_(ss, 'log'), last = lsh.getLastRow();
   db.log = rows_(lsh, 8, last - 1999).map(r => ({
     t: t_(r[0]), sid: Logic.normSid(r[1]), name: String(r[2]), type: String(r[3]), delta: Number(r[4]) || 0, note: String(r[5]), by: String(r[6]), booking: String(r[7])
@@ -174,6 +191,14 @@ function save_(db) {
   const settings = Logic.R.machines.map(m => [Logic.R.names[m], db.machines[m].down ? '維修中' + (db.machines[m].note ? '：' + db.machines[m].note : '') : '正常'])
     .concat(db.closed.slice().sort((a, b) => a.date < b.date ? -1 : 1).map(c => ['不開放', (c.date + ' ' + (c.note || '')).trim()]));
   rewrite_(tab_(ss, 'settings'), settings, 2);
+  if (db.licDirty) {
+    rewrite_(tab_(ss, 'licenses'), Object.keys(db.licenses).map(k => db.licenses[k]).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.at - b.at)
+      .map(l => [l.sid, l.name, l.dept, l.score, l.date, l.code, l.via, f_(l.at), l.note]), 9);
+  }
+  if (db.exams.length) {
+    const esh = tab_(ss, 'exams');
+    writeRows_(esh, esh.getLastRow() + 1, db.exams.map(e => [f_(e.t), e.sid, e.name, e.dept, e.score, e.pass ? '通過' : '未通過', e.n, e.id]), 8);
+  }
   const lsh = tab_(ss, 'log'), add = db.log.slice(db.logBase || 0);
   writeRows_(lsh, lsh.getLastRow() + 1, add.map(e => [f_(e.t), e.sid, e.name, e.type, e.delta || '', e.note, e.by, e.booking]), 8);
 }
