@@ -167,7 +167,7 @@
       ['doctor', '列印醫生', '看失敗的成品：點出哪裡出錯、說出它叫什麼、選出該怎麼處理。', G.doctor ? `最佳 ${G.doctor} / 18 分` : '還沒看過診'],
       ['me', '我的成就', '等級、經驗值、12 個徽章，還有 17 章的闖關地圖。', `${Object.keys(G.badges).length} / ${BADGES.length} 個徽章`]
     ];
-    el.innerHTML = head('互動實驗室', '動手玩比看說明更好記。每個小遊戲都對應課程裡的一章，玩完會拿到徽章和經驗值。', false)
+    el.innerHTML = head('互動實驗室', '每個小遊戲都對應課程裡的一章，玩完會拿到徽章和經驗值。', false)
       + `<div class="labWrap">${lvlStrip()}
       <ul class="labGrid">${cards.map(([id, t, d, m]) => `<li><a class="labCard" href="#lab-${id}"><span class="labPic">${ICON[id]}</span>
         <span class="labTxt"><h2>${t}</h2><p>${d}</p><span class="labMeta">${m}</span></span></a></li>`).join('')}</ul>
@@ -421,7 +421,7 @@
         if (Math.abs(S.dy - S.tdy) < 2 && Math.abs(S.dx - S.tdx) < 2 || S.t > 2.5) { S.phase = 'heat'; S.t = 0; steps('heat'); msg('加熱：噴頭到 220°C、熱床到 60°C。這時候不要碰噴頭和平台。'); }
       } else if (S.phase === 'heat') {
         S.temp = Math.min(220, S.temp + dt * 95); S.bed = Math.min(60, S.bed + dt * 26);
-        if (S.temp >= 220 && S.bed >= 58) { S.phase = 'print'; S.lt = 0; steps('print'); msg('列印中：噴頭來回擠出塑料，印完一層，橫樑就往上抬一層。'); }
+        if (S.temp >= 220 && S.bed >= 58) { S.phase = 'print'; S.lt = 0; steps('print'); msg('列印中：噴頭來回擠出塑膠，印完一層，橫樑就往上抬一層。'); }
       } else if (S.phase === 'print') {
         S.lt += dt;
         const per = .22, k = S.lt / per;
@@ -501,12 +501,12 @@
     const strength = clamp(Math.round(20 + 15 * p.walls + .3 * p.infill - (sep ? (200 - p.temp) * 2.5 + 15 : 0) - (p.wet ? 12 : 0) - (under ? 10 : 0) - (p.lh >= .28 ? 4 : 0)), 0, 100);
     const quality = clamp(Math.round(100 - (p.lh - .08) / .04 * 5 - strings * 4 - ghost * 6 - (p.support ? 4 : 25) - (under ? 15 : 0) - (p.wet ? 8 : 0) - (blobs ? 6 : 0)), 0, 100);
     const issues = [];
-    if (!p.support) issues.push(['bad', '懸臂下垂', '右邊的懸臂下面沒東西托住，塑料垂下來了。懸空超過約 45° 要加支撐。']);
+    if (!p.support) issues.push(['bad', '懸臂下垂', '右邊的懸臂下面沒東西托住，塑膠垂下來了。懸空超過約 45° 要加支撐。']);
     if (strings) issues.push(['bad', '拉絲', `兩個模型之間有 ${strings} 條細絲。${p.temp > 215 ? `溫度 ${p.temp}°C 偏高，` : ''}${p.wet ? '線材受潮，' : ''}可以降一點溫度、把線材烘乾。`]);
     if (sep) issues.push(['bad', '層間黏不牢', '溫度太低，層和層沒有融在一起，一折就斷。PLA 照線材盒取中間偏高，例如 220°C。']);
-    if (under && !sep) issues.push(['bad', '擠出不足', '速度太快、溫度跟不上，塑料來不及融化，表面有缺口。']);
+    if (under && !sep) issues.push(['bad', '擠出不足', '速度太快、溫度跟不上，塑膠來不及融化，表面有缺口。']);
     if (ghost) issues.push(['warn', '鬼影', '速度太快，機台震動在表面留下重影。']);
-    if (blobs) issues.push(['warn', '表面小疙瘩', '溫度太高，塑料太稀，表面出現小顆粒。']);
+    if (blobs) issues.push(['warn', '表面小疙瘩', '溫度太高，塑膠太稀，表面出現小顆粒。']);
     if (p.wet) issues.push(['warn', '線材受潮', '印的時候劈啪作響、表面粗糙、強度變差。照線材盒的條件烘乾再用。']);
     if (p.lh >= .28) issues.push(['warn', '層紋明顯', `層高 ${p.lh.toFixed(2)} mm 很快，但圓頂上看得到一階一階的層紋。`]);
     if (p.support) issues.push(['ok', '有支撐', '懸臂印得平整，拆掉支撐的地方會留下一點痕跡。']);
@@ -640,11 +640,11 @@
     { name: '翹曲', ch: 'b6', story: '長條形的作品印完拿起來，發現兩端不平。', hot: [{ c: [74, 186, 30] }, { c: [286, 186, 30] }],
       svg: () => obj('M64 158Q80 168 100 170H260Q280 168 296 158L298 174Q282 192 262 198H98Q78 192 62 174Z') + '<path d="M66 196h22M272 196h22" stroke="#0a1224" stroke-opacity=".25" stroke-width="3"/>',
       fix: ['清潔平台（不要用手摸），切片時加 brim，確認熱床溫度', '把噴嘴溫度調到 250°C', '把填充率拉到 100%', '把列印速度調到最快'],
-      why: '角落從平台翹起來就是翹曲，多半是第一層附著不夠。brim 能增加接觸面積，平台上的油脂會讓塑料黏不住。' },
+      why: '角落從平台翹起來就是翹曲，多半是第一層附著不夠。brim 能增加接觸面積，平台上的油脂會讓塑膠黏不住。' },
     { name: '拉絲', ch: 'b8', story: '兩根柱子之間，多了好多蜘蛛絲一樣的細線。', hot: [{ r: [138, 84, 84, 114] }],
       svg: () => obj('M86 84h52v114H86z') + obj('M222 84h52v114h-52z') + Array.from({ length: 8 }, (_, i) => `<path d="M138 ${96 + i * 12}q42 ${8 + (i % 3) * 5} 84 ${i % 2 ? 4 : -2}" stroke="#7a5cff" stroke-opacity=".8" stroke-width="1.2" fill="none"/>`).join(''),
       fix: ['溫度稍微調低、線材烘乾、確認回抽設定', '加支撐', '把熱床溫度調高', '多加幾圈牆'],
-      why: '模型之間的細絲是拉絲：噴頭移動時噴嘴還在流出塑料。溫度太高或線材受潮都會更嚴重。' },
+      why: '模型之間的細絲是拉絲：噴頭移動時噴嘴還在流出塑膠。溫度太高或線材受潮都會更嚴重。' },
     { name: '炒麵', ch: 'b8', story: '回來看的時候，噴頭下面是一大團亂線，模型倒在旁邊。', hot: [{ c: [228, 130, 54] }],
       svg: () => obj('M66 174h62l4 24H62z') + `<rect x="196" y="14" width="64" height="56" rx="8" fill="#12151e"/><circle cx="228" cy="42" r="15" fill="#07080d"/><path d="M222 70h12l-4 10h-4z" fill="#b9c4d6"/><path d="${tangle()}" fill="none" stroke="url(#dcPrint)" stroke-width="2.2" stroke-linecap="round"/>`,
       fix: ['立刻在螢幕上停止列印，清乾淨再找原因', '放著等它印完', '伸手把亂線拉出來，讓它繼續印', '把速度調快，讓它早點結束'],
@@ -661,7 +661,7 @@
       svg: () => obj('M96 76h44v122H96z') + obj('M140 76H256Q266 80 266 92L262 118Q256 126 250 112Q240 100 222 104Q200 108 180 100Q160 94 140 98Z')
         + '<g stroke="#7a3cf0" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M190 104q-3 12 1 20t-2 14"/><path d="M226 106q3 10-1 18t2 14"/><path d="M252 116q-2 10 2 18"/></g>',
       fix: ['切片時加支撐，或換個擺放方向', '把填充率調低', '把熱床溫度調高', '換大一點的層高'],
-      why: '懸空超過約 45°、下面沒有東西托住，塑料就會垂下來。切片時加支撐，或換個方向讓它不用懸空。' }
+      why: '懸空超過約 45°、下面沒有東西托住，塑膠就會垂下來。切片時加支撐，或換個方向讓它不用懸空。' }
   ];
   const inHot = (h, x, y) => h.some(s => s.c ? Math.hypot(x - s.c[0], y - s.c[1]) <= s.c[2] : x >= s.r[0] && x <= s.r[0] + s.r[2] && y >= s.r[1] && y <= s.r[1] + s.r[3]);
   const hotOutline = h => h.map(s => s.c ? `<circle cx="${s.c[0]}" cy="${s.c[1]}" r="${s.c[2]}"/>` : `<rect x="${s.r[0]}" y="${s.r[1]}" width="${s.r[2]}" height="${s.r[3]}" rx="12"/>`).join('');
